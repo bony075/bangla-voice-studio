@@ -27,7 +27,7 @@ Updated 2026-12-21.
 | Listening test and final model choice by ear | Needs a person. The Quality Benchmark page is ready for it |
 | Test with the owner's own voice | Waiting for a recording |
 | NVIDIA GPU path | No GPU on the development computer |
-| Windows and macOS | Scripts for Windows are written but never run; none for macOS |
+| Windows and macOS | `Start-Windows.cmd` and Windows lock files are written and the packages checked, but never run on Windows; nothing for macOS |
 | Installer packages (.deb, .msi, .dmg) | Planned after the above is validated |
 | ZONOS3-Mini engine | Building it was not approved (needs a Rust installer and a 1.2 GB download) |
 | XTTS v2, original IndicF5 | Need licence acceptance on Hugging Face |

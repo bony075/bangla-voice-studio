@@ -27,19 +27,24 @@ def run(*cmd, **kw):
     subprocess.run([str(c) for c in cmd], check=True, cwd=ROOT, **kw)
 
 
+def lock(name):
+    # Windows needs a few extra packages (colorama, pywin32), so it has its own lock files with the same versions.
+    return ROOT / f"engines/{name}{'.win' if WIN else ''}.lock"
+
+
 def make_env(name):
     print(f"\n[{name}]")
     if name == "tools":
         if not py(name).exists():
             run(sys.executable, "-m", "venv", ROOT / "envs/tools")
-        run(py(name), "-m", "pip", "install", "-q", "--disable-pip-version-check", "-r", ROOT / "engines/tools.lock")
+        run(py(name), "-m", "pip", "install", "-q", "--disable-pip-version-check", "-r", lock("tools"))
         return
     uv = py("tools").with_name("uv.exe" if WIN else "uv")
     if not py(name).exists():
         run(uv, "venv", "-q", "--python", "3.12", ROOT / "envs" / name)
     extra = [x for i in INDEXES for x in ("--extra-index-url", i)] if name != "app" else []
     # unsafe-best-match: the CPU builds live on PyTorch's own index; every version is pinned in the lock file.
-    run(uv, "pip", "sync", "-q", "--python", py(name), "--index-strategy", "unsafe-best-match", *extra, ROOT / f"engines/{name}.lock")
+    run(uv, "pip", "sync", "-q", "--python", py(name), "--index-strategy", "unsafe-best-match", *extra, lock(name))
 
 
 def main():

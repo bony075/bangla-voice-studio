@@ -1,0 +1,451 @@
+accelerate==1.16.0
+    # via
+    #   -c engines/omnivoice.lock
+    #   omnivoice
+annotated-doc==0.0.7
+    # via
+    #   -c engines/omnivoice.lock
+    #   fastapi
+    #   typer
+annotated-types==0.8.0
+    # via
+    #   -c engines/omnivoice.lock
+    #   pydantic
+anyio==4.16.0
+    # via
+    #   -c engines/omnivoice.lock
+    #   fastapi
+    #   gradio
+    #   httpx
+    #   httpx2
+    #   starlette
+braceexpand==0.1.7
+    # via
+    #   -c engines/omnivoice.lock
+    #   webdataset
+brotli==1.2.1
+    # via
+    #   -c engines/omnivoice.lock
+    #   gradio
+certifi==2026.11.20
+    # via
+    #   -c engines/omnivoice.lock
+    #   httpcore
+    #   httpx
+    #   requests
+cffi==2.1.1
+    # via
+    #   -c engines/omnivoice.lock
+    #   soundfile
+charset-normalizer==3.5.3
+    # via
+    #   -c engines/omnivoice.lock
+    #   requests
+click==8.5.1
+    # via
+    #   -c engines/omnivoice.lock
+    #   huggingface-hub
+    #   uvicorn
+cloudpickle==3.1.3
+    # via
+    #   -c engines/omnivoice.lock
+    #   joblib
+colorama==0.4.6
+    # via
+    #   tqdm
+    #   typer
+decorator==5.3.2
+    # via
+    #   -c engines/omnivoice.lock
+    #   librosa
+fastapi==0.168.3
+    # via
+    #   -c engines/omnivoice.lock
+    #   gradio
+filelock==4.7.0
+    # via
+    #   -c engines/omnivoice.lock
+    #   huggingface-hub
+    #   torch
+fsspec==2026.9.0
+    # via
+    #   -c engines/omnivoice.lock
+    #   gradio-client
+    #   huggingface-hub
+    #   torch
+gradio==6.34.0
+    # via
+    #   -c engines/omnivoice.lock
+    #   omnivoice
+gradio-client==2.7.2
+    # via
+    #   -c engines/omnivoice.lock
+    #   gradio
+    #   hf-gradio
+groovy==0.1.2
+    # via
+    #   -c engines/omnivoice.lock
+    #   gradio
+h11==0.16.0
+    # via
+    #   -c engines/omnivoice.lock
+    #   httpcore
+    #   httpcore2
+    #   uvicorn
+hf-gradio==0.4.1
+    # via
+    #   -c engines/omnivoice.lock
+    #   gradio
+hf-xet==1.8.2
+    # via
+    #   -c engines/omnivoice.lock
+    #   huggingface-hub
+httpcore==1.0.9
+    # via
+    #   -c engines/omnivoice.lock
+    #   httpx
+httpcore2==2.18.1
+    # via
+    #   -c engines/omnivoice.lock
+    #   httpx2
+httpx==0.29.0
+    # via
+    #   -c engines/omnivoice.lock
+    #   gradio
+    #   gradio-client
+    #   safehttpx
+httpx2==2.18.1
+    # via
+    #   -c engines/omnivoice.lock
+    #   huggingface-hub
+huggingface-hub==2.8.0
+    # via
+    #   -c engines/omnivoice.lock
+    #   accelerate
+    #   gradio
+    #   gradio-client
+    #   kernels
+    #   tokenizers
+    #   transformers
+idna==3.22
+    # via
+    #   -c engines/omnivoice.lock
+    #   anyio
+    #   httpx
+    #   httpx2
+    #   requests
+jinja2==3.1.6
+    # via
+    #   -c engines/omnivoice.lock
+    #   gradio
+    #   torch
+joblib==1.6.0
+    # via
+    #   -c engines/omnivoice.lock
+    #   librosa
+    #   scikit-learn
+kernels==0.19.3
+    # via
+    #   -c engines/omnivoice.lock
+    #   transformers
+lazy-loader==0.6
+    # via
+    #   -c engines/omnivoice.lock
+    #   librosa
+librosa==1.0.1
+    # via
+    #   -c engines/omnivoice.lock
+    #   omnivoice
+llvmlite==0.50.0
+    # via
+    #   -c engines/omnivoice.lock
+    #   numba
+markdown-it-py==4.4.0
+    # via
+    #   -c engines/omnivoice.lock
+    #   rich
+markupsafe==3.0.4
+    # via
+    #   -c engines/omnivoice.lock
+    #   gradio
+    #   jinja2
+mdurl==0.1.2
+    # via
+    #   -c engines/omnivoice.lock
+    #   markdown-it-py
+meteorjson==3.13.0
+    # via
+    #   -c engines/omnivoice.lock
+    #   gradio
+mpmath==1.3.0
+    # via
+    #   -c engines/omnivoice.lock
+    #   sympy
+msgpack==1.2.4
+    # via
+    #   -c engines/omnivoice.lock
+    #   librosa
+narwhals==2.31.0
+    # via
+    #   -c engines/omnivoice.lock
+    #   scikit-learn
+networkx==3.7
+    # via
+    #   -c engines/omnivoice.lock
+    #   torch
+numba==0.68.1
+    # via
+    #   -c engines/omnivoice.lock
+    #   librosa
+numpy==2.5.5
+    # via
+    #   -c engines/omnivoice.lock
+    #   accelerate
+    #   gradio
+    #   librosa
+    #   numba
+    #   omnivoice
+    #   pandas
+    #   scikit-learn
+    #   scipy
+    #   soundfile
+    #   soxr
+    #   tensorboardx
+    #   transformers
+    #   webdataset
+omnivoice==0.2.1
+    # via
+    #   -c engines/omnivoice.lock
+    #   -r engines/omnivoice.in
+opentelemetry-api==1.46.2
+    # via
+    #   -c engines/omnivoice.lock
+    #   fastapi
+packaging==26.4
+    # via
+    #   -c engines/omnivoice.lock
+    #   accelerate
+    #   gradio
+    #   gradio-client
+    #   huggingface-hub
+    #   kernels
+    #   lazy-loader
+    #   pooch
+    #   tensorboardx
+    #   transformers
+pandas==3.1.2
+    # via
+    #   -c engines/omnivoice.lock
+    #   gradio
+pillow==13.0.0
+    # via
+    #   -c engines/omnivoice.lock
+    #   gradio
+platformdirs==4.16.0
+    # via
+    #   -c engines/omnivoice.lock
+    #   pooch
+pooch==1.9.0
+    # via
+    #   -c engines/omnivoice.lock
+    #   librosa
+protobuf==7.37.1
+    # via
+    #   -c engines/omnivoice.lock
+    #   tensorboardx
+psutil==7.2.2
+    # via
+    #   -c engines/omnivoice.lock
+    #   -r engines/omnivoice.in
+    #   accelerate
+pycparser==3.12
+    # via
+    #   -c engines/omnivoice.lock
+    #   cffi
+pydantic==2.14.4
+    # via
+    #   -c engines/omnivoice.lock
+    #   fastapi
+    #   gradio
+    #   typer
+pydantic-core==2.50.5
+    # via
+    #   -c engines/omnivoice.lock
+    #   pydantic
+pydub==0.25.1
+    # via
+    #   -c engines/omnivoice.lock
+    #   gradio
+    #   omnivoice
+pygments==2.21.0
+    # via
+    #   -c engines/omnivoice.lock
+    #   rich
+python-dateutil==4.0.0
+    # via
+    #   -c engines/omnivoice.lock
+    #   pandas
+python-multipart==0.0.37
+    # via
+    #   -c engines/omnivoice.lock
+    #   gradio
+pytz==2026.6
+    # via
+    #   -c engines/omnivoice.lock
+    #   gradio
+pyyaml==6.0.5
+    # via
+    #   -c engines/omnivoice.lock
+    #   accelerate
+    #   gradio
+    #   huggingface-hub
+    #   kernels
+    #   transformers
+    #   webdataset
+regex==2026.12.19
+    # via
+    #   -c engines/omnivoice.lock
+    #   transformers
+requests==2.34.2
+    # via
+    #   -c engines/omnivoice.lock
+    #   pooch
+rich==15.0.0
+    # via
+    #   -c engines/omnivoice.lock
+    #   typer
+safehttpx==0.1.9
+    # via
+    #   -c engines/omnivoice.lock
+    #   gradio
+safetensors==0.8.0
+    # via
+    #   -c engines/omnivoice.lock
+    #   accelerate
+    #   transformers
+scikit-learn==1.10.0
+    # via
+    #   -c engines/omnivoice.lock
+    #   librosa
+scipy==1.18.1
+    # via
+    #   -c engines/omnivoice.lock
+    #   librosa
+    #   scikit-learn
+semantic-version==2.10.0
+    # via
+    #   -c engines/omnivoice.lock
+    #   gradio
+setuptools==84.2.1
+    # via
+    #   -c engines/omnivoice.lock
+    #   torch
+shellingham==1.5.4
+    # via
+    #   -c engines/omnivoice.lock
+    #   typer
+soundfile==0.14.0
+    # via
+    #   -c engines/omnivoice.lock
+    #   librosa
+    #   omnivoice
+soxr==1.2.0
+    # via
+    #   -c engines/omnivoice.lock
+    #   librosa
+starlette==1.11.2
+    # via
+    #   -c engines/omnivoice.lock
+    #   fastapi
+    #   gradio
+sympy==1.14.0
+    # via
+    #   -c engines/omnivoice.lock
+    #   torch
+tensorboardx==2.6.5
+    # via
+    #   -c engines/omnivoice.lock
+    #   omnivoice
+threadpoolctl==3.8.0
+    # via
+    #   -c engines/omnivoice.lock
+    #   scikit-learn
+tokenizers==0.23.3
+    # via
+    #   -c engines/omnivoice.lock
+    #   transformers
+tomlkit==0.14.0
+    # via
+    #   -c engines/omnivoice.lock
+    #   gradio
+    #   kernels
+torch==2.8.0+cpu
+    # via
+    #   -c engines/omnivoice.lock
+    #   -r engines/omnivoice.in
+    #   accelerate
+    #   omnivoice
+    #   torchaudio
+torchaudio==2.8.0+cpu
+    # via
+    #   -c engines/omnivoice.lock
+    #   -r engines/omnivoice.in
+    #   omnivoice
+tqdm==4.70.2
+    # via
+    #   -c engines/omnivoice.lock
+    #   huggingface-hub
+    #   transformers
+transformers==5.27.1
+    # via
+    #   -c engines/omnivoice.lock
+    #   omnivoice
+truststore==0.10.5
+    # via
+    #   -c engines/omnivoice.lock
+    #   httpcore2
+    #   httpx2
+typer==0.29.5
+    # via
+    #   -c engines/omnivoice.lock
+    #   gradio
+    #   hf-gradio
+    #   transformers
+typing-extensions==4.16.0
+    # via
+    #   -c engines/omnivoice.lock
+    #   anyio
+    #   fastapi
+    #   gradio
+    #   gradio-client
+    #   httpx2
+    #   huggingface-hub
+    #   opentelemetry-api
+    #   pydantic
+    #   pydantic-core
+    #   soundfile
+    #   starlette
+    #   torch
+    #   typing-inspection
+typing-inspection==0.4.5
+    # via
+    #   -c engines/omnivoice.lock
+    #   fastapi
+    #   pydantic
+tzdata==2026.6
+    # via
+    #   -c engines/omnivoice.lock
+    #   pandas
+    #   python-dateutil
+urllib3==2.8.1
+    # via
+    #   -c engines/omnivoice.lock
+    #   requests
+uvicorn==0.58.0
+    # via
+    #   -c engines/omnivoice.lock
+    #   gradio
+webdataset==1.0.2
+    # via
+    #   -c engines/omnivoice.lock
+    #   omnivoice

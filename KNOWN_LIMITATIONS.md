@@ -21,7 +21,7 @@ Honest list of what this project does not do, or has not proven yet.
 
 ## Platforms and packaging
 
-- Only Linux (Ubuntu 24.04, Python 3.12) has been tested. `scripts/setup.ps1` and `studio.cmd` for Windows are written but not run; macOS has no scripts. No installer packages (.deb, .msi, .dmg) are made yet.
+- Only Linux (Ubuntu 24.04, Python 3.12) has been tested. `Start-Windows.cmd` and `scripts/setup.ps1` for Windows are written, and every pinned package was checked to exist for Windows, but they have not been run on Windows; macOS has no scripts. No installer packages (.deb, .msi, .dmg) are made yet.
 - The studio window is a local web page shown in a Chrome or Edge app window, or a normal browser tab.
 
 ## Models not included

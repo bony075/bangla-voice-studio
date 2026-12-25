@@ -36,7 +36,13 @@ scripts/setup.sh            # programs + BanglaBox + speech checker, asks before
 
 Options: `scripts/setup.sh --engines banglabox omnivoice indicf5 checker`, `--no-models`, `--yes`, `--shortcut` (adds a menu entry).
 Everything is installed inside this folder (`envs/`, `models/`). Your voices and audio are kept in `~/.local/share/bangla-voice-studio`
-(set `BANGLA_VOICE_DATA` to use another folder). Windows scripts exist (`scripts/setup.ps1`, `studio.cmd`) but have not been run on Windows yet.
+(set `BANGLA_VOICE_DATA` to use another folder).
+
+## Windows
+
+Double-click **`Start-Windows.cmd`**. The first time, it asks, then installs Python 3.12 and FFmpeg through winget if they are missing, sets up the programs and the BanglaBox model (about 4.4 GB) and puts a "Bangla Voice Studio" icon on the desktop. After that, the same file or the icon opens the studio.
+
+Windows has its own lock files (`engines/*.win.lock`, same versions plus the Windows-only `colorama` and `pywin32`). Every pinned package was checked to exist for Windows, but **the setup has not been run on a real Windows computer yet**. If Windows says it protected your PC, choose More info, then Run anyway.
 
 ## Clone a voice
 

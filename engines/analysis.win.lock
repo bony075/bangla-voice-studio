@@ -1,0 +1,188 @@
+av==19.1.0
+    # via
+    #   -c engines/analysis.lock
+    #   faster-whisper
+certifi==2026.11.20
+    # via
+    #   -c engines/analysis.lock
+    #   requests
+cffi==2.1.1
+    # via
+    #   -c engines/analysis.lock
+    #   soundfile
+charset-normalizer==3.5.3
+    # via
+    #   -c engines/analysis.lock
+    #   requests
+cloudpickle==3.1.3
+    # via
+    #   -c engines/analysis.lock
+    #   joblib
+colorama==0.4.6
+    # via tqdm
+ctranslate2==4.9.4
+    # via
+    #   -c engines/analysis.lock
+    #   faster-whisper
+faster-whisper==1.2.1
+    # via
+    #   -c engines/analysis.lock
+    #   -r engines/analysis.in
+filelock==4.7.0
+    # via
+    #   -c engines/analysis.lock
+    #   huggingface-hub
+    #   torch
+flatbuffers==26.12.11
+    # via
+    #   -c engines/analysis.lock
+    #   onnxruntime
+fsspec==2026.9.0
+    # via
+    #   -c engines/analysis.lock
+    #   huggingface-hub
+    #   torch
+huggingface-hub==0.36.2
+    # via
+    #   -c engines/analysis.lock
+    #   -r engines/analysis.in
+    #   faster-whisper
+    #   speechbrain
+    #   tokenizers
+hyperpyyaml==1.2.3
+    # via
+    #   -c engines/analysis.lock
+    #   speechbrain
+idna==3.22
+    # via
+    #   -c engines/analysis.lock
+    #   requests
+jinja2==3.1.6
+    # via
+    #   -c engines/analysis.lock
+    #   torch
+joblib==1.6.0
+    # via
+    #   -c engines/analysis.lock
+    #   speechbrain
+markupsafe==3.0.4
+    # via
+    #   -c engines/analysis.lock
+    #   jinja2
+mpmath==1.3.0
+    # via
+    #   -c engines/analysis.lock
+    #   sympy
+networkx==3.7
+    # via
+    #   -c engines/analysis.lock
+    #   torch
+numpy==2.5.5
+    # via
+    #   -c engines/analysis.lock
+    #   -r engines/analysis.in
+    #   ctranslate2
+    #   onnxruntime
+    #   scipy
+    #   soundfile
+    #   speechbrain
+onnxruntime==1.32.0
+    # via
+    #   -c engines/analysis.lock
+    #   faster-whisper
+    #   silero-vad
+packaging==26.4
+    # via
+    #   -c engines/analysis.lock
+    #   huggingface-hub
+    #   onnxruntime
+    #   silero-vad
+    #   speechbrain
+protobuf==7.37.1
+    # via
+    #   -c engines/analysis.lock
+    #   onnxruntime
+pycparser==3.12
+    # via
+    #   -c engines/analysis.lock
+    #   cffi
+pyyaml==6.0.5
+    # via
+    #   -c engines/analysis.lock
+    #   ctranslate2
+    #   huggingface-hub
+    #   hyperpyyaml
+requests==2.34.2
+    # via
+    #   -c engines/analysis.lock
+    #   -r engines/analysis.in
+    #   huggingface-hub
+ruamel-yaml==0.18.17
+    # via
+    #   -c engines/analysis.lock
+    #   hyperpyyaml
+ruamel-yaml-clib==0.2.15
+    # via
+    #   -c engines/analysis.lock
+    #   ruamel-yaml
+scipy==1.18.1
+    # via
+    #   -c engines/analysis.lock
+    #   speechbrain
+sentencepiece==0.2.3
+    # via
+    #   -c engines/analysis.lock
+    #   speechbrain
+setuptools==84.2.1
+    # via
+    #   -c engines/analysis.lock
+    #   torch
+silero-vad==6.2.0
+    # via
+    #   -c engines/analysis.lock
+    #   -r engines/analysis.in
+soundfile==0.14.0
+    # via
+    #   -c engines/analysis.lock
+    #   -r engines/analysis.in
+speechbrain==1.0.3
+    # via
+    #   -c engines/analysis.lock
+    #   -r engines/analysis.in
+sympy==1.13.1
+    # via
+    #   -c engines/analysis.lock
+    #   torch
+tokenizers==0.23.3
+    # via
+    #   -c engines/analysis.lock
+    #   faster-whisper
+torch==2.6.0+cpu
+    # via
+    #   -c engines/analysis.lock
+    #   -r engines/analysis.in
+    #   silero-vad
+    #   speechbrain
+    #   torchaudio
+torchaudio==2.6.0+cpu
+    # via
+    #   -c engines/analysis.lock
+    #   -r engines/analysis.in
+    #   silero-vad
+    #   speechbrain
+tqdm==4.70.2
+    # via
+    #   -c engines/analysis.lock
+    #   faster-whisper
+    #   huggingface-hub
+    #   speechbrain
+typing-extensions==4.16.0
+    # via
+    #   -c engines/analysis.lock
+    #   huggingface-hub
+    #   soundfile
+    #   torch
+urllib3==2.8.1
+    # via
+    #   -c engines/analysis.lock
+    #   requests

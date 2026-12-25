@@ -1,0 +1,385 @@
+accelerate==1.14.0
+    # via
+    #   -c engines/chatterbox.lock
+    #   -r engines/chatterbox.in
+    #   peft
+antlr4-python3-runtime==4.9.3
+    # via
+    #   -c engines/chatterbox.lock
+    #   omegaconf
+audioread==3.1.0
+    # via
+    #   -c engines/chatterbox.lock
+    #   librosa
+bnnumerizer==0.0.2
+    # via
+    #   -c engines/chatterbox.lock
+    #   -r engines/chatterbox.in
+bnunicodenormalizer==0.1.7
+    # via
+    #   -c engines/chatterbox.lock
+    #   -r engines/chatterbox.in
+certifi==2026.11.20
+    # via
+    #   -c engines/chatterbox.lock
+    #   requests
+cffi==2.1.1
+    # via
+    #   -c engines/chatterbox.lock
+    #   soundfile
+cfgv==3.5.0
+    # via
+    #   -c engines/chatterbox.lock
+    #   pre-commit
+charset-normalizer==3.5.3
+    # via
+    #   -c engines/chatterbox.lock
+    #   requests
+cloudpickle==3.1.3
+    # via
+    #   -c engines/chatterbox.lock
+    #   joblib
+colorama==0.4.6
+    # via tqdm
+conformer==0.3.2
+    # via
+    #   -c engines/chatterbox.lock
+    #   -r engines/chatterbox.in
+decorator==5.3.2
+    # via
+    #   -c engines/chatterbox.lock
+    #   librosa
+diffusers==0.29.0
+    # via
+    #   -c engines/chatterbox.lock
+    #   -r engines/chatterbox.in
+diskcache==5.6.4
+    # via
+    #   -c engines/chatterbox.lock
+    #   llama-cpp-python
+distlib==0.4.5
+    # via
+    #   -c engines/chatterbox.lock
+    #   virtualenv
+einops==0.8.2
+    # via
+    #   -c engines/chatterbox.lock
+    #   -r engines/chatterbox.in
+    #   conformer
+    #   s3tokenizer
+filelock==4.7.0
+    # via
+    #   -c engines/chatterbox.lock
+    #   diffusers
+    #   huggingface-hub
+    #   python-discovery
+    #   torch
+    #   transformers
+    #   virtualenv
+flatbuffers==26.12.11
+    # via
+    #   -c engines/chatterbox.lock
+    #   onnxruntime
+fsspec==2026.9.0
+    # via
+    #   -c engines/chatterbox.lock
+    #   huggingface-hub
+    #   torch
+gguf==0.19.0
+    # via
+    #   -c engines/chatterbox.lock
+    #   -r engines/chatterbox.in
+huggingface-hub==0.36.2
+    # via
+    #   -c engines/chatterbox.lock
+    #   -r engines/chatterbox.in
+    #   accelerate
+    #   diffusers
+    #   peft
+    #   tokenizers
+    #   transformers
+identify==2.6.20
+    # via
+    #   -c engines/chatterbox.lock
+    #   pre-commit
+idna==3.22
+    # via
+    #   -c engines/chatterbox.lock
+    #   requests
+importlib-metadata==10.2.0
+    # via
+    #   -c engines/chatterbox.lock
+    #   diffusers
+jinja2==3.1.6
+    # via
+    #   -c engines/chatterbox.lock
+    #   llama-cpp-python
+    #   torch
+joblib==1.6.0
+    # via
+    #   -c engines/chatterbox.lock
+    #   librosa
+    #   scikit-learn
+lazy-importer==0.1.0
+    # via
+    #   -c engines/chatterbox.lock
+    #   importlib-metadata
+lazy-loader==0.6
+    # via
+    #   -c engines/chatterbox.lock
+    #   librosa
+librosa==0.11.0
+    # via
+    #   -c engines/chatterbox.lock
+    #   -r engines/chatterbox.in
+llama-cpp-python==0.3.38
+    # via
+    #   -c engines/chatterbox.lock
+    #   -r engines/chatterbox.in
+llvmlite==0.50.0
+    # via
+    #   -c engines/chatterbox.lock
+    #   numba
+markupsafe==3.0.4
+    # via
+    #   -c engines/chatterbox.lock
+    #   jinja2
+ml-dtypes==0.7.0
+    # via
+    #   -c engines/chatterbox.lock
+    #   onnx
+mpmath==1.3.0
+    # via
+    #   -c engines/chatterbox.lock
+    #   sympy
+msgpack==1.2.4
+    # via
+    #   -c engines/chatterbox.lock
+    #   librosa
+narwhals==2.31.0
+    # via
+    #   -c engines/chatterbox.lock
+    #   scikit-learn
+networkx==3.7
+    # via
+    #   -c engines/chatterbox.lock
+    #   torch
+nodeenv==1.12.0
+    # via
+    #   -c engines/chatterbox.lock
+    #   pre-commit
+numba==0.68.1
+    # via
+    #   -c engines/chatterbox.lock
+    #   librosa
+numpy==2.1.2
+    # via
+    #   -c engines/chatterbox.lock
+    #   -r engines/chatterbox.in
+    #   accelerate
+    #   diffusers
+    #   gguf
+    #   librosa
+    #   llama-cpp-python
+    #   ml-dtypes
+    #   numba
+    #   onnx
+    #   onnxruntime
+    #   peft
+    #   s3tokenizer
+    #   scikit-learn
+    #   scipy
+    #   soundfile
+    #   soxr
+    #   transformers
+omegaconf==2.3.1
+    # via
+    #   -c engines/chatterbox.lock
+    #   -r engines/chatterbox.in
+onnx==1.24.0
+    # via
+    #   -c engines/chatterbox.lock
+    #   s3tokenizer
+onnxruntime==1.32.0
+    # via
+    #   -c engines/chatterbox.lock
+    #   silero-vad
+packaging==26.4
+    # via
+    #   -c engines/chatterbox.lock
+    #   accelerate
+    #   huggingface-hub
+    #   lazy-loader
+    #   onnxruntime
+    #   peft
+    #   pooch
+    #   silero-vad
+    #   transformers
+    #   virtualenv
+peft==0.17.1
+    # via
+    #   -c engines/chatterbox.lock
+    #   -r engines/chatterbox.in
+pillow==13.0.0
+    # via
+    #   -c engines/chatterbox.lock
+    #   diffusers
+platformdirs==4.16.0
+    # via
+    #   -c engines/chatterbox.lock
+    #   pooch
+    #   virtualenv
+pooch==1.9.0
+    # via
+    #   -c engines/chatterbox.lock
+    #   librosa
+pre-commit==4.7.0
+    # via
+    #   -c engines/chatterbox.lock
+    #   s3tokenizer
+protobuf==7.37.1
+    # via
+    #   -c engines/chatterbox.lock
+    #   onnx
+    #   onnxruntime
+psutil==7.2.2
+    # via
+    #   -c engines/chatterbox.lock
+    #   -r engines/chatterbox.in
+    #   accelerate
+    #   peft
+pycparser==3.12
+    # via
+    #   -c engines/chatterbox.lock
+    #   cffi
+python-discovery==1.9.15
+    # via
+    #   -c engines/chatterbox.lock
+    #   virtualenv
+pyyaml==6.0.5
+    # via
+    #   -c engines/chatterbox.lock
+    #   accelerate
+    #   gguf
+    #   huggingface-hub
+    #   omegaconf
+    #   peft
+    #   pre-commit
+    #   transformers
+regex==2026.12.19
+    # via
+    #   -c engines/chatterbox.lock
+    #   diffusers
+    #   transformers
+requests==2.34.2
+    # via
+    #   -c engines/chatterbox.lock
+    #   diffusers
+    #   gguf
+    #   huggingface-hub
+    #   pooch
+    #   transformers
+resemble-perth==1.0.1
+    # via
+    #   -c engines/chatterbox.lock
+    #   -r engines/chatterbox.in
+s3tokenizer==0.3.0
+    # via
+    #   -c engines/chatterbox.lock
+    #   -r engines/chatterbox.in
+safetensors==0.5.3
+    # via
+    #   -c engines/chatterbox.lock
+    #   -r engines/chatterbox.in
+    #   accelerate
+    #   diffusers
+    #   peft
+    #   transformers
+scikit-learn==1.10.0
+    # via
+    #   -c engines/chatterbox.lock
+    #   librosa
+scipy==1.18.1
+    # via
+    #   -c engines/chatterbox.lock
+    #   librosa
+    #   scikit-learn
+setuptools==80.10.2
+    # via
+    #   -c engines/chatterbox.lock
+    #   -r engines/chatterbox.in
+    #   torch
+silero-vad==6.2.0
+    # via
+    #   -c engines/chatterbox.lock
+    #   -r engines/chatterbox.in
+soundfile==0.13.1
+    # via
+    #   -c engines/chatterbox.lock
+    #   -r engines/chatterbox.in
+    #   librosa
+soxr==1.2.0
+    # via
+    #   -c engines/chatterbox.lock
+    #   librosa
+sympy==1.13.1
+    # via
+    #   -c engines/chatterbox.lock
+    #   torch
+threadpoolctl==3.8.0
+    # via
+    #   -c engines/chatterbox.lock
+    #   scikit-learn
+tokenizers==0.20.3
+    # via
+    #   -c engines/chatterbox.lock
+    #   -r engines/chatterbox.in
+    #   transformers
+torch==2.6.0+cpu
+    # via
+    #   -c engines/chatterbox.lock
+    #   -r engines/chatterbox.in
+    #   accelerate
+    #   conformer
+    #   peft
+    #   s3tokenizer
+    #   silero-vad
+    #   torchaudio
+torchaudio==2.6.0+cpu
+    # via
+    #   -c engines/chatterbox.lock
+    #   -r engines/chatterbox.in
+    #   s3tokenizer
+    #   silero-vad
+tqdm==4.70.2
+    # via
+    #   -c engines/chatterbox.lock
+    #   gguf
+    #   huggingface-hub
+    #   peft
+    #   s3tokenizer
+    #   transformers
+transformers==4.46.3
+    # via
+    #   -c engines/chatterbox.lock
+    #   -r engines/chatterbox.in
+    #   peft
+typing-extensions==4.16.0
+    # via
+    #   -c engines/chatterbox.lock
+    #   huggingface-hub
+    #   librosa
+    #   llama-cpp-python
+    #   torch
+urllib3==2.8.1
+    # via
+    #   -c engines/chatterbox.lock
+    #   requests
+virtualenv==21.19.0
+    # via
+    #   -c engines/chatterbox.lock
+    #   pre-commit
+zipp==4.1.2
+    # via
+    #   -c engines/chatterbox.lock
+    #   importlib-metadata

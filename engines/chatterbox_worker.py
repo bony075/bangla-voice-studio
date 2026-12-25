@@ -64,8 +64,12 @@ class ChatterboxEngine:
         self.llama = None
         if p.get("gguf_path") and self.device == "cpu":
             # The PyTorch transformer weights stay memory-mapped and untouched, so they cost no RAM.
-            from t3_llama import T3Llama
-            self.llama = T3Llama(p["gguf_path"], self.threads)
+            try:
+                from t3_llama import T3Llama
+                self.llama = T3Llama(p["gguf_path"], self.threads)
+            except (ImportError, OSError) as e:
+                # Same results, only slower. Seen when the llama.cpp library cannot load on this system.
+                print(f"llama.cpp is not available ({e}); using PyTorch for the text model", file=sys.stderr, flush=True)
 
         job.progress("loading voice decoder")
         s3gen = S3Gen()

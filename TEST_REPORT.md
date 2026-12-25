@@ -59,4 +59,4 @@ The other eight skills were checked for valid files and tool names, but not each
 | The owner's own voice | No recording yet |
 | Model downloads through the finished installer, from zero | The models here were downloaded during development |
 | NVIDIA GPU | None in this computer |
-| Windows (`setup.ps1`, `studio.cmd`) and macOS | No such computer available |
+| Windows (`Start-Windows.cmd`, `setup.ps1`) and macOS | No such computer available. For Windows, every pinned package version was confirmed to exist (dry-run install for Windows, Python 3.12, of all six environments) |

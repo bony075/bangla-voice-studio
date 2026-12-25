@@ -1,0 +1,70 @@
+anyio==4.16.0
+    # via
+    #   -c engines/tools.lock
+    #   httpx2
+click==8.5.1
+    # via
+    #   -c engines/tools.lock
+    #   huggingface-hub
+colorama==0.4.6
+    # via tqdm
+filelock==4.7.0
+    # via
+    #   -c engines/tools.lock
+    #   huggingface-hub
+fsspec==2026.9.0
+    # via
+    #   -c engines/tools.lock
+    #   huggingface-hub
+h11==0.16.0
+    # via
+    #   -c engines/tools.lock
+    #   httpcore2
+hf-xet==1.8.2
+    # via
+    #   -c engines/tools.lock
+    #   huggingface-hub
+httpcore2==2.18.1
+    # via
+    #   -c engines/tools.lock
+    #   httpx2
+httpx2==2.18.1
+    # via
+    #   -c engines/tools.lock
+    #   huggingface-hub
+huggingface-hub==2.8.0
+    # via
+    #   -c engines/tools.lock
+    #   -r engines/tools.in
+idna==3.22
+    # via
+    #   -c engines/tools.lock
+    #   anyio
+    #   httpx2
+packaging==26.4
+    # via
+    #   -c engines/tools.lock
+    #   huggingface-hub
+pyyaml==6.0.5
+    # via
+    #   -c engines/tools.lock
+    #   huggingface-hub
+tqdm==4.70.2
+    # via
+    #   -c engines/tools.lock
+    #   huggingface-hub
+truststore==0.10.5
+    # via
+    #   -c engines/tools.lock
+    #   httpcore2
+    #   httpx2
+typing-extensions==4.16.0
+    # via
+    #   -c engines/tools.lock
+    #   anyio
+    #   httpx2
+    #   huggingface-hub
+uv==0.14.0
+    # via
+    #   -c engines/tools.lock
+    #   -r engines/tools.in
