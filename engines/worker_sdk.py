@@ -12,7 +12,6 @@ from __future__ import annotations
 import json
 import os
 import queue
-import resource
 import sys
 import threading
 import time
@@ -41,6 +40,34 @@ class Job:
     def progress(self, stage, done=None, total=None):
         self.check()
         self._emit({"id": self.id, "event": "progress", "stage": stage, "done": done, "total": total})
+
+
+def peak_rss_mb():
+    """Most memory this process has used, in MB. The standard library has no portable call for it."""
+    try:
+        if os.name == "nt":
+            import ctypes
+            from ctypes import wintypes
+
+            class Counters(ctypes.Structure):  # PROCESS_MEMORY_COUNTERS
+                _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD)] + [
+                    (n, ctypes.c_size_t) for n in ("PeakWorkingSetSize", "WorkingSetSize", "QuotaPeakPagedPoolUsage", "QuotaPagedPoolUsage",
+                                                   "QuotaPeakNonPagedPoolUsage", "QuotaNonPagedPoolUsage", "PagefileUsage", "PeakPagefileUsage")]
+
+            k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            k32.GetCurrentProcess.restype = wintypes.HANDLE
+            k32.K32GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(Counters), wintypes.DWORD]
+            k32.K32GetProcessMemoryInfo.restype = wintypes.BOOL
+            c = Counters()
+            c.cb = ctypes.sizeof(Counters)
+            if not k32.K32GetProcessMemoryInfo(k32.GetCurrentProcess(), ctypes.byref(c), c.cb):
+                return None
+            return round(c.PeakWorkingSetSize / 2**20)
+        import resource
+        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss  # kilobytes on Linux, bytes on macOS
+        return round(peak / 2**20 if sys.platform == "darwin" else peak / 1024)
+    except Exception:  # a missing number must never fail a finished generation
+        return None
 
 
 def _protect_stdout():
@@ -101,7 +128,7 @@ def serve(engine):
             else:
                 raise ValueError(f"unknown op {req['op']!r}")
             out["elapsed_s"] = round(time.monotonic() - started, 3)
-            out["peak_rss_mb"] = round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024)
+            out["peak_rss_mb"] = peak_rss_mb()
             emit({"id": job.id, "event": "result", **out})
         except Cancelled:
             emit({"id": job.id, "event": "cancelled"})

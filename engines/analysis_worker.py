@@ -37,7 +37,10 @@ class AnalysisEngine:
         if self.spk is None:
             from speechbrain.inference.speaker import EncoderClassifier
             d = self.p["ecapa_dir"]
-            self.spk = EncoderClassifier.from_hparams(source=d, savedir=d, overrides={"pretrained_path": d}, run_opts={"device": "cpu"})
+            from speechbrain.utils.fetching import LocalStrategy
+            # NO_LINK: use the files where they are. The default makes symbolic links, which Windows refuses without admin rights.
+            self.spk = EncoderClassifier.from_hparams(source=d, savedir=d, overrides={"pretrained_path": d}, run_opts={"device": "cpu"},
+                                                      local_strategy=LocalStrategy.NO_LINK)
         return self.spk
 
     def _embed(self, x):

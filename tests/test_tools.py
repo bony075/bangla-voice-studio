@@ -143,3 +143,17 @@ def test_plugin_without_the_studio_explains_itself(tmp_path):
     script.write_text((ROOT / "plugin/bangla-voice/scripts/start_mcp.py").read_text())
     r = subprocess.run([sys.executable, str(script)], capture_output=True, text=True, env={"PATH": os.environ["PATH"], "HOME": str(tmp_path)})
     assert r.returncode and "setup.sh" in r.stderr and not r.stdout
+
+
+def test_worker_sdk_runs_without_unix_only_modules():
+    """Windows has no 'resource' module: the worker library must still load and report memory or nothing."""
+    code = ("import builtins, sys; real = builtins.__import__\n"
+            "def imp(n, *a, **k):\n"
+            "    if n == 'resource': raise ModuleNotFoundError(n)\n"
+            "    return real(n, *a, **k)\n"
+            "builtins.__import__ = imp; sys.path.insert(0, 'engines'); import worker_sdk; print(worker_sdk.peak_rss_mb())")
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=ROOT)
+    assert r.returncode == 0 and r.stdout.strip() == "None", r.stderr
+    sys.path.insert(0, str(ROOT / "engines"))
+    import worker_sdk
+    assert worker_sdk.peak_rss_mb() > 10

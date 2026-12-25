@@ -110,7 +110,7 @@ def run(studio, voice_key, engines=None, sentences=None, *, seeds=(1,), mode="ma
             mean = lambda k: round(float(np.mean([r[k] for r in rows])), 4)
             report["engines"][e.id].update(cer=mean("cer"), worst_cer=max(r["cer"] for r in rows), similarity=mean("similarity"), samples=len(rows),
                                            truncated=sum(r["truncated"] for r in rows), seconds_per_audio_second=round(sum(r["seconds"] for r in rows) / sum(r["duration_s"] for r in rows), 1),
-                                           peak_rss_mb=max(r["peak_rss_mb"] for r in rows))
+                                           peak_rss_mb=max((r["peak_rss_mb"] for r in rows if r.get("peak_rss_mb")), default=None))
     save()
     say(1.0, "done")
     return report

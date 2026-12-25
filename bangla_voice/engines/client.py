@@ -55,7 +55,10 @@ class Worker:
                 raise self._died() from None
 
     def _died(self):
-        code = self.proc.poll()
+        try:
+            code = self.proc.wait(timeout=5)  # its output can end a moment before the exit code is known
+        except subprocess.TimeoutExpired:
+            code = None
         if code in (-9, 137):
             return EngineError("The engine was stopped by the system, most likely because memory ran out. Close other programs and try again.", "out_of_memory")
         tail = self.log_path.read_bytes()[-1500:].decode(errors="replace").strip() if self.log_path.exists() else ""
