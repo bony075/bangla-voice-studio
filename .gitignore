@@ -1,0 +1,10 @@
+# Installed by scripts/setup.sh
+envs/
+models/
+# Audio, voices and logs made while running or testing
+data/
+logs/
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/

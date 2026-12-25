@@ -1,0 +1,5 @@
+numpy
+soundfile
+psutil
+mcp==2.4.0
+pytest

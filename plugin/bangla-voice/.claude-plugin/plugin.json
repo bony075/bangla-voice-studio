@@ -1,0 +1,9 @@
+{
+  "name": "bangla-voice",
+  "displayName": "Bangla Voice Studio",
+  "version": "1.0.0",
+  "description": "Clone an authorized voice and generate Bangladeshi Bangla speech locally, with no cloud service",
+  "author": { "name": "Bangla Voice Studio" },
+  "license": "MIT",
+  "keywords": ["bangla", "bengali", "text-to-speech", "voice-cloning", "offline"]
+}

@@ -1,0 +1,8 @@
+{
+  "name": "bangla-voice-local",
+  "description": "Local marketplace that ships with Bangla Voice Studio",
+  "owner": { "name": "Bangla Voice Studio" },
+  "plugins": [
+    { "name": "bangla-voice", "source": "./bangla-voice", "description": "Local Bangla voice cloning and text to speech" }
+  ]
+}

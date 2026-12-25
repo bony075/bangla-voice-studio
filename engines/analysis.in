@@ -1,0 +1,9 @@
+torch==2.6.0+cpu
+torchaudio==2.6.0+cpu
+speechbrain==1.0.3
+faster-whisper
+huggingface_hub<1.0
+soundfile
+numpy
+requests
+silero-vad==6.2.0

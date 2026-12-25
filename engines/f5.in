@@ -1,0 +1,12 @@
+torch==2.6.0+cpu
+torchaudio==2.6.0+cpu
+x-transformers>=1.31.14
+torchdiffeq
+vocos
+librosa
+jieba
+pypinyin
+safetensors
+soundfile
+psutil
+numpy<=2.2

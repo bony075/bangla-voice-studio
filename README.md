@@ -1,0 +1,95 @@
+# Bangla Voice Studio
+
+Clone a voice from a short recording and have it read Bangla text in Bangladeshi Bangla. Everything
+runs on your own computer: no account, no paid API, no upload of your recordings, and no internet
+connection after the models are downloaded.
+
+Three ways to use it:
+
+- **Studio window**: 12 pages (Voice Cloning, Text to Speech, Voice Library, Batch, SRT to Speech, Audio Editor, Quality Benchmark and more).
+- **Command line**: `./studio.sh tts "আমি ভালো আছি।" --voice "My voice" -o hello.mp3`
+- **Claude Code plugin** `bangla-voice`: `/bangla-voice:clone`, `/bangla-voice:tts` and eight more skills, backed by a local MCP server.
+
+The studio and the command line work without Claude Code. Claude Code itself needs an internet connection and an account.
+
+## What to expect
+
+| | |
+|---|---|
+| Recommended engine | **BanglaBox** (Chatterbox adapted to Bangladeshi Bangla, MIT license) |
+| Text heard correctly by a speech recogniser | 99.8% (female) and 99.1% (male) of letters on two test voices (see [BENCHMARK_REPORT.md](BENCHMARK_REPORT.md)) |
+| Speed on a 4-core laptop CPU | about 8 seconds of work per second of speech (a 1-minute script takes about 8 minutes) |
+| Memory | about 4 GB while generating |
+| GPU | not needed. An NVIDIA GPU would be faster, but that path has not been tested |
+
+These figures are automatic measurements. Nobody has listened to the results and scored naturalness or accent yet, so this project makes no claim of ElevenLabs-level quality. The Quality Benchmark page lets you do that listening yourself.
+
+## Set up (Linux)
+
+You need Python 3.10 or newer, FFmpeg (`sudo apt install ffmpeg`) and about 15 GB of free disk space.
+
+```bash
+scripts/setup.sh            # programs + BanglaBox + speech checker, asks before downloading 4.4 GB
+./studio.sh                 # opens the studio window
+./studio.sh doctor          # checks hardware, engines and FFmpeg
+```
+
+Options: `scripts/setup.sh --engines banglabox omnivoice indicf5 checker`, `--no-models`, `--yes`, `--shortcut` (adds a menu entry).
+Everything is installed inside this folder (`envs/`, `models/`). Your voices and audio are kept in `~/.local/share/bangla-voice-studio`
+(set `BANGLA_VOICE_DATA` to use another folder). Windows scripts exist (`scripts/setup.ps1`, `studio.cmd`) but have not been run on Windows yet.
+
+## Clone a voice
+
+1. Record 6 to 15 seconds of one person speaking Bangla in a quiet room (WAV, MP3, FLAC or M4A, or use the microphone button).
+2. On **Voice Cloning**, drop the file, give the voice a name, and tick the box that confirms you own the voice or have the speaker's explicit permission. Without it, no voice is saved.
+3. The studio rates the recording (noise, echo, clipping, length) and says what to fix. The original file is never changed.
+4. Type Bangla text and press **Generate speech**.
+
+**Maximum Quality** mode has a speech recogniser listen to every sentence and generates it again, up to three times, when it hears a mistake, then keeps the best take. **Fast Preview** is quicker and lower in quality.
+
+Numbers, dates, money, percentages, common abbreviations and many English words are written out in Bangla before speaking. Press **See how it will be read** to check, and add names to the pronunciation dictionary in Settings.
+
+## Command line
+
+```text
+./studio.sh voices                                   list voices
+./studio.sh voice-add "My voice" me.wav --i-have-permission
+./studio.sh tts -f script.txt --voice "My voice" -o script.mp3
+./studio.sh batch lines.txt --outdir out --voice "My voice"
+./studio.sh srt video.srt --voice "My voice" -o voiceover.wav
+./studio.sh jobs | resume JOB | export JOB file.flac
+./studio.sh models list | install ENGINE | verify ENGINE | import ENGINE FOLDER | remove ENGINE
+./studio.sh benchmark --voice "My voice" --engines banglabox omnivoice
+```
+
+Ctrl+C stops a long generation. Finished sentences are kept; `resume` continues from there.
+
+## Claude Code plugin
+
+```bash
+claude plugin marketplace add /path/to/this/folder/plugin
+claude plugin install bangla-voice@bangla-voice-local
+```
+
+Then restart Claude Code and try `/bangla-voice:doctor`. Skills: `clone`, `tts`, `voices`, `generate`, `benchmark`, `batch`, `quality`, `export`, `doctor`, `studio`.
+The MCP server returns only status and local file paths. Audio and recordings never pass through Claude. It asks you before creating a voice profile and will not create one without your confirmation.
+Run `scripts/setup.sh` first; the plugin finds the studio through `~/.local/share/bangla-voice-studio/install.json`. See [plugin/bangla-voice/README.md](plugin/bangla-voice/README.md).
+
+## Engines
+
+| Engine | License | Status |
+|---|---|---|
+| BanglaBox | MIT | Recommended. Default. |
+| Bangla Chatterbox 888k | MIT | Installed for comparison only; more than half of its speech was misheard |
+| OmniVoice | weights CC-BY-NC-4.0 (no commercial use) | Works, as accurate as BanglaBox, but 30 to 100 seconds of work per second of speech on a CPU |
+| IndicF5 Bangladeshi | MIT model card, but its base model is gated; commercial use unclear | Works, similar accuracy, 30 to 75 seconds of work per second of speech |
+
+All engines run in separate processes, each with its own Python environment and pinned versions (`engines/*.lock`), at pinned model revisions.
+
+## Responsible use
+
+Only clone your own voice or a voice whose owner has explicitly agreed. Audio from the Chatterbox-family engines carries Resemble AI's inaudible Perth watermark, and exported files are tagged "AI-generated speech". Tell listeners when a voice is synthetic.
+
+## More
+
+[TROUBLESHOOTING.md](TROUBLESHOOTING.md) · [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) · [BENCHMARK_REPORT.md](BENCHMARK_REPORT.md) · [TEST_REPORT.md](TEST_REPORT.md) · [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) · [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)

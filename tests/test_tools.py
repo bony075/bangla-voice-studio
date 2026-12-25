@@ -1,0 +1,145 @@
+import json
+import os
+import struct
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from bangla_voice import benchmark, cli, models, paths, srt
+from bangla_voice.engines import registry
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def test_srt():
+    cues = srt.parse("\ufeff1\r\n00:00:01,500 --> 00:00:03,000\r\n<i>আসসালামু</i>\r\nআলাইকুম।\r\n\r\n2\r\n00:01:00.5 --> 00:01:02.000\r\nধন্যবাদ।\r\n")
+    assert cues == [(1.5, 3.0, "আসসালামু আলাইকুম।"), (60.5, 62.0, "ধন্যবাদ।")]
+    for bad in ("", "just text", "1\n00:00:05,000 --> 00:00:01,000\nx"):
+        with pytest.raises(ValueError):
+            srt.parse(bad)
+
+
+def test_srt_lines_start_on_time(studio, voice):
+    j = studio.run(studio.submit(voice["id"], "", cues=srt.parse("1\n00:00:01,000 --> 00:00:02,000\nএক।\n\n2\n00:00:09,000 --> 00:00:10,000\nদুই।"), engine="fake"))
+    assert j["status"] == "done", j["error"]
+    assert j["duration"] > 9
+
+
+def test_cli(studio, voice, recording, tmp_path, capsys):
+    run = lambda *a: cli.main(["--data", str(studio.dir), *a])
+    assert run("voice-add", "নতুন", str(recording)) == 1
+    assert run("voice-add", "নতুন", str(recording), "--i-have-permission") == 0
+    assert run("voice-delete", "নতুন") == 1 and run("voice-delete", "নতুন", "--yes") == 0
+    assert run("normalize", "২৫০ টাকা") == 0
+    assert "দুইশ পঞ্চাশ টাকা" in capsys.readouterr().out
+    lines = tmp_path / "lines.txt"
+    lines.write_text("প্রথম লাইন।\n\nদ্বিতীয় লাইন।\n", encoding="utf-8")
+    sys_engine = ["--voice", "রহিম"]
+    studio.db.set_setting("engine", "fake")
+    assert run("tts", "আমি ভালো আছি।", *sys_engine, "-o", str(tmp_path / "a.mp3")) == 0
+    assert (tmp_path / "a.mp3").is_file()
+    assert run("batch", str(lines), "--outdir", str(tmp_path / "out"), *sys_engine) == 0
+    assert sorted(p.name for p in (tmp_path / "out").iterdir()) == ["001.wav", "002.wav"]
+    assert run("tts", "FAIL", "--voice", "নেই") == 1
+
+
+def test_verify_finds_truncated_and_missing_weights(tmp_path, monkeypatch):
+    monkeypatch.setattr(paths, "MODELS", tmp_path)
+    e = registry.get("omnivoice")
+    rel = next(f for f in e.files if f.endswith(".safetensors"))
+    p = tmp_path / rel
+    p.parent.mkdir(parents=True)
+    head = json.dumps({"w": {"dtype": "F32", "shape": [4], "data_offsets": [0, 16]}}).encode()
+    p.write_bytes(struct.pack("<Q", len(head)) + head + b"\0" * 16)
+    assert not any(x.startswith(rel) for x in models.verify(e.id)["problems"])
+    p.write_bytes(p.read_bytes()[:-4])
+    r = models.verify(e.id)
+    assert not r["ok"] and any("incomplete" in x for x in r["problems"])
+
+
+def test_remove_keeps_files_another_engine_needs(tmp_path, monkeypatch):
+    monkeypatch.setattr(paths, "MODELS", tmp_path)
+    monkeypatch.setattr(type(registry.get("banglabox")), "installed", property(lambda self: True))
+    for n in {n for e in registry.ENGINES.values() for n in e.fetch}:
+        (tmp_path / n).mkdir()
+    models.remove_engine("chatterbox888k")
+    assert (tmp_path / "banglabox").is_dir() and not (tmp_path / "chatterbox888k").exists()
+
+
+def test_benchmark_measures_and_rates(studio, voice, monkeypatch):
+    monkeypatch.setattr(type(studio), "analysis_ready", property(lambda self: False))
+    r = benchmark.run(studio, voice["id"], ["fake"], ["greeting", "prose"])
+    assert len(r["samples"]) == 2 and all(s["valid"] for s in r["samples"])
+    assert "naturalness" not in json.dumps(r["engines"])  # never invented by the program
+    full = benchmark.load(studio, r["id"])
+    assert full["ratings"] == {}
+    benchmark.rate(studio, r["samples"][0]["path"], "greeting", "fake", {k: 5 for k in benchmark.WEIGHTS})
+    assert benchmark.load(studio, r["id"])["ratings"]["fake"]["weighted"] == 100
+    with pytest.raises(ValueError):
+        benchmark.rate(studio, "x", "greeting", "fake", {"identity": 0})
+
+
+def test_every_engine_has_a_pinned_source():
+    for p in models.PACKAGES.values():
+        assert len(p.revision) == 40 and p.license
+    for e in registry.ENGINES.values():
+        assert set(e.fetch) <= set(models.PACKAGES)
+
+
+# ---- MCP and plugin ------------------------------------------------------------------------
+TOOLS = {"list_models", "list_voice_profiles", "create_voice_profile", "generate_speech", "generate_batch", "compare_models", "benchmark_voice_quality",
+         "get_generation_status", "cancel_generation", "export_audio", "diagnose_system", "launch_studio"}
+SKILLS = {"clone", "tts", "voices", "generate", "benchmark", "batch", "quality", "export", "doctor", "studio"}
+
+
+def test_mcp_over_stdio(tmp_path, recording):
+    import anyio
+    from mcp import ClientSession
+    from mcp.client.stdio import StdioServerParameters, stdio_client
+    env = {**os.environ, "BANGLA_VOICE_DATA": str(tmp_path / "data"), "BANGLA_VOICE_ROOT": str(ROOT)}
+
+    async def go():
+        async with stdio_client(StdioServerParameters(command=sys.executable, args=[str(ROOT / "plugin/bangla-voice/scripts/start_mcp.py")], env=env)) as (r, w), ClientSession(r, w) as s:
+            await s.initialize()
+            names = {t.name for t in (await s.list_tools()).tools}
+            assert TOOLS <= names and not any(x in n for n in names for x in ("shell", "exec", "command"))
+
+            async def call(name, /, **a):
+                x = await s.call_tool(name, a)
+                return x.is_error, x.content[0].text if x.content else ""
+
+            assert (await call("create_voice_profile", name="a", recording_paths=[str(recording)], speaker_authorized=False))[0]
+            assert (await call("create_voice_profile", name="a", recording_paths=["/etc/passwd"], speaker_authorized=True))[0]
+            assert (await call("create_voice_profile", name="a", recording_paths=["relative.wav"], speaker_authorized=True))[0]
+            bad, out = await call("create_voice_profile", name="a", recording_paths=[str(recording)], speaker_authorized=True, transcript="গোপন কথা")
+            assert not bad, out
+            bad, out = await call("list_voice_profiles")
+            assert not bad and '"a"' in out and "গোপন" not in out and "has_transcript" in out
+            assert (await call("delete_voice_profile", voice="a", confirm=False))[0]
+            assert (await call("get_generation_status", job_id="../x"))[0]
+            assert (await call("generate_speech", voice="a", text="x", engine="; rm -rf"))[0]
+            assert (await call("generate_speech", voice="a", text="আমি", controls={"nonsense": 1}))[0]
+            for dst in ("/etc/x.wav", str(Path.home() / ".ssh/x.wav"), "x.wav", str(tmp_path / "data/x.sh")):
+                bad, out = await call("export_audio", job_id="0" * 12, destination=dst)
+                assert bad and "No generation" not in out, out
+    anyio.run(go)
+
+
+def test_plugin_files():
+    p = ROOT / "plugin/bangla-voice"
+    assert json.loads((p / ".claude-plugin/plugin.json").read_text())["name"] == "bangla-voice"
+    assert {d.name for d in (p / "skills").iterdir()} == SKILLS
+    for d in (p / "skills").iterdir():
+        text = (d / "SKILL.md").read_text(encoding="utf-8")
+        for tool in __import__("re").findall(r"mcp__plugin_bangla-voice_studio__(\w+)", text):
+            assert f"def {tool}(" in (ROOT / "bangla_voice/mcp_server.py").read_text(), tool
+
+
+def test_plugin_without_the_studio_explains_itself(tmp_path):
+    script = tmp_path / "a/b/c/start_mcp.py"
+    script.parent.mkdir(parents=True)
+    script.write_text((ROOT / "plugin/bangla-voice/scripts/start_mcp.py").read_text())
+    r = subprocess.run([sys.executable, str(script)], capture_output=True, text=True, env={"PATH": os.environ["PATH"], "HOME": str(tmp_path)})
+    assert r.returncode and "setup.sh" in r.stderr and not r.stdout

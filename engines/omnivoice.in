@@ -1,0 +1,4 @@
+torch==2.8.0+cpu
+torchaudio==2.8.0+cpu
+omnivoice==0.2.1
+psutil
