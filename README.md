@@ -51,7 +51,9 @@ Windows has its own lock files (`engines/*.win.lock`, same versions plus the Win
 3. The studio rates the recording (noise, echo, clipping, length) and says what to fix. The original file is never changed.
 4. Type Bangla text and press **Generate speech**.
 
-**Maximum Quality** mode has a speech recogniser listen to every sentence and generates it again, up to three times, when it hears a mistake, then keeps the best take. **Fast Preview** is quicker and lower in quality.
+**Balanced** (the default) makes each sentence once. **Maximum Quality** has a speech recogniser listen to every sentence and generates it again, up to three times, when it hears a mistake, then keeps the best take; it is several times slower. **Fast Preview** is quicker and lower in quality.
+
+Speed depends most on free memory: with less than about 4 GB free, the computer swaps and generation can become ten times slower. Close browser tabs before long jobs.
 
 Numbers, dates, money, percentages, common abbreviations and many English words are written out in Bangla before speaking. Press **See how it will be read** to check, and add names to the pronunciation dictionary in Settings.
 

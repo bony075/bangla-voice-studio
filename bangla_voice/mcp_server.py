@@ -33,7 +33,7 @@ _benchmarks: dict[str, dict] = {}
 
 Voice = Annotated[str, Field(min_length=1, max_length=100, description="Voice id or exact name from list_voice_profiles")]
 Engine = Annotated[str | None, Field(pattern=r"^[a-z0-9_]{1,40}$", description="Engine id from list_models. Leave empty for the user's default")]
-Mode = Annotated[Literal["max", "balanced", "fast"], Field(description="max checks every part and redoes weak ones; fast is a lower-quality preview")]
+Mode = Annotated[Literal["max", "balanced", "fast"], Field(description="balanced (default) makes each part once; max also checks every part and redoes weak ones, several times slower; fast is a lower-quality preview")]
 Job = Annotated[str, Field(pattern=r"^[0-9a-f]{12}$", description="Generation id")]
 
 
@@ -144,7 +144,7 @@ def preview_bangla_text(text: Annotated[str, Field(min_length=1, max_length=200_
 
 @tool
 def generate_speech(
-    voice: Voice, text: Annotated[str, Field(min_length=1, max_length=2_000_000, description="Bangla text of any length")], engine: Engine = None, mode: Mode = "max",
+    voice: Voice, text: Annotated[str, Field(min_length=1, max_length=2_000_000, description="Bangla text of any length")], engine: Engine = None, mode: Mode = registry.DEFAULT_MODE,
     title: Annotated[str, Field(max_length=100)] = "", seed: Annotated[int | None, Field(ge=1, lt=2**31)] = None, banglish: bool = False,
     controls: Annotated[dict[str, float] | None, Field(description="Engine controls from list_models")] = None,
 ) -> dict:
@@ -154,7 +154,7 @@ def generate_speech(
 
 
 @tool
-def generate_batch(voice: Voice, texts: Annotated[list[Annotated[str, Field(min_length=1, max_length=100_000)]], Field(min_length=1, max_length=500)], engine: Engine = None, mode: Mode = "max", banglish: bool = False) -> dict:
+def generate_batch(voice: Voice, texts: Annotated[list[Annotated[str, Field(min_length=1, max_length=100_000)]], Field(min_length=1, max_length=500)], engine: Engine = None, mode: Mode = registry.DEFAULT_MODE, banglish: bool = False) -> dict:
     """Queue several texts, one audio file each. They are generated one after another."""
     s, batch = studio(), new_id()
     return {"batch_id": batch, "job_ids": [s.submit(voice, t, engine=engine, mode=mode, banglish=banglish, batch=batch) for t in texts]}

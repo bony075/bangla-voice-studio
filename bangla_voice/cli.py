@@ -54,7 +54,7 @@ def main(argv=None):
             c.add_argument(*names, **kw)
         return c
 
-    gen = [(("--voice",), dict(required=True)), (("--engine",), dict(choices=list(registry.ENGINES))), (("--mode",), dict(choices=list(registry.MODES), default="max")),
+    gen = [(("--voice",), dict(required=True)), (("--engine",), dict(choices=list(registry.ENGINES))), (("--mode",), dict(choices=list(registry.MODES), default=registry.DEFAULT_MODE)),
            (("--seed",), dict(type=int)), (("--set",), dict(action="append", metavar="NAME=VALUE", dest="params")), (("--out", "-o"), {}),
            (("--overwrite",), dict(action="store_true")), (("--bitrate",), dict(type=int, default=192)), (("--banglish",), dict(action="store_true"))]
     cmd("doctor", "check hardware, engines and tools", (("--json",), dict(action="store_true")))

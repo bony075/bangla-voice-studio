@@ -104,7 +104,7 @@ def _engine(e):
 @route("GET", "/api/state")
 def _(app, b):
     s = app.studio
-    return {"voices": s.voices(), "engines": [_engine(e) for e in registry.ENGINES.values()], "engine": s.default_engine(), "modes": registry.MODES,
+    return {"voices": s.voices(), "engines": [_engine(e) for e in registry.ENGINES.values()], "engine": s.default_engine(), "modes": registry.MODES, "default_mode": registry.DEFAULT_MODE,
             "pauses": PAUSES, "consent": CONSENT, "theme": s.db.setting("theme", "dark"), "checker": s.analysis_ready, "data_dir": str(s.dir),
             "criteria": benchmark.RATED, "weights": benchmark.WEIGHTS, "sentences": benchmark.SENTENCES}
 
@@ -176,7 +176,7 @@ def _(app, b):
 
 
 def _submit(app, b, text, **extra):
-    return app.studio.submit(b.get("voice", ""), text, engine=b.get("engine"), mode=b.get("mode", "max"), params=b.get("params"), seed=b.get("seed"), pauses=b.get("pauses"),
+    return app.studio.submit(b.get("voice", ""), text, engine=b.get("engine"), mode=b.get("mode", registry.DEFAULT_MODE), params=b.get("params"), seed=b.get("seed"), pauses=b.get("pauses"),
                              banglish=bool(b.get("banglish")), already_spoken=bool(b.get("already_spoken")), **extra)
 
 

@@ -90,6 +90,7 @@ Maximum Quality mode reduces the problem by making new takes. In a 9-sentence ma
 |---|---|
 | Run the BanglaBox text model in llama.cpp at full precision (F16) | Same output as PyTorch; 0.09 s per step instead of about 2.5 s when memory was short |
 | Use the 8-bit file only for Fast Preview | Same top choice 98.1% of the time, 0.05 s per step |
+| Balanced mode: 8-bit text model and 6 decoder steps | On 3 sentences, the same words heard (no errors) and voice similarity 0.745 against 0.744 with 10 steps; the decoder took about 25% less time and the 8-bit file uses 0.5 GB less memory. Not yet compared by ear |
 | Keep BanglaBox's repaired letter "খ", which the published script replaces | 7.9% misheard with the repair, 24% to 29% without, on one test sentence |
 
 ## Run it yourself

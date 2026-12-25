@@ -148,13 +148,13 @@ const voicePick = (value) => select(S.voices.length ? S.voices.map(v => [v.id, v
 
 // Engine, mode and the controls the chosen model really has.
 function generatorSettings() {
-  const eng = select(S.engines.map(e => [e.id, e.name + (e.installed ? "" : " (not installed)"), !e.installed]), S.engine), mode = select(Object.entries(S.modes), "max");
+  const eng = select(S.engines.map(e => [e.id, e.name + (e.installed ? "" : " (not installed)"), !e.installed]), S.engine), mode = select(Object.entries(S.modes), S.default_mode || "balanced");
   const about = h("p", { class: "quiet" }), box = h("div"), vals = {};
   const paint = () => {
     const e = engine(eng.value);
     for (const k in vals) delete vals[k];
     about.replaceChildren(e.summary + " " + (e.commercial_use ? `License: ${e.license}.` : `License: ${e.license}. Personal, non-commercial use only.`) +
-      (mode.value === "max" ? (S.checker ? " Each part is checked by a speech recogniser and redone if words are missing." : " Install the speech checker in Model Manager to have every part verified.") : mode.value === "fast" ? " Lower quality, for a quick listen." : ""));
+      (mode.value === "max" ? (S.checker ? " Each part is checked by a speech recogniser and redone if words are missing." : " Install the speech checker in Model Manager to have every part verified.") : mode.value === "fast" ? " Lower quality, for a quick listen." : " Each part is made once, without checking. Use Maximum Quality for important audio; it is several times slower."));
     box.replaceChildren(...e.params.map(p => {
       const out = h("span", { class: "quiet" }, String(p.default)), r = h("input", { type: "range", min: p.low, max: p.high, step: p.step, value: p.default, oninput: () => { vals[p.key] = +r.value; out.textContent = r.value; } });
       return field(p.label, r, h("span", {}, out, " · ", p.help));

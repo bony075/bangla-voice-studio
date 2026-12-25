@@ -292,7 +292,7 @@ class Studio:
             return chosen
         return next((e.id for e in registry.ENGINES.values() if e.installed), next(iter(registry.ENGINES)))
 
-    def submit(self, voice, text, *, engine=None, mode="max", params=None, seed=None, pauses=None, title=None, already_spoken=False,
+    def submit(self, voice, text, *, engine=None, mode=registry.DEFAULT_MODE, params=None, seed=None, pauses=None, title=None, already_spoken=False,
                banglish=False, cues=None, batch=None) -> str:
         """Save a generation job. Nothing is generated until run() or the queue picks it up."""
         v = self.voice(voice)
@@ -414,6 +414,9 @@ class Studio:
         except Exception as e:
             self.db.touch("jobs", jid, status="failed", stage="", error=f"Unexpected problem: {e}")
             raise
+        finally:
+            # The checker holds about 1.5 GB. Keeping it next to the engine makes a computer short of memory swap.
+            self._unload(tts=False, analysis=True)
         return self.job(jid)
 
     def _references(self, v, spec):

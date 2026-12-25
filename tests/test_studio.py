@@ -123,7 +123,7 @@ def test_delete_voice_removes_files(studio, voice):
 @pytest.mark.parametrize("scores, kept, made", [((0.0,), 0, 1), ((0.09, 0.3, 0.01), 2, 3), ((0.3, 0.08, 0.2, 0.09), 1, 4)])
 def test_maximum_quality_retries_and_keeps_the_best_take(studio, voice, monkeypatch, scores, kept, made):
     spec = registry.ENGINES["fake"]
-    monkeypatch.setitem(registry.ENGINES, "fake", dataclasses.replace(spec, presets={"max": {"takes": 4, "verify": True}}))
+    monkeypatch.setitem(registry.ENGINES, "fake", dataclasses.replace(spec, presets={"max": {"takes": 4, "verify": True}, "balanced": {}}))
     monkeypatch.setattr(type(studio), "analysis_ready", True)
     seen = []
 
@@ -132,7 +132,7 @@ def test_maximum_quality_retries_and_keeps_the_best_take(studio, voice, monkeypa
         seen.append(take["seed"])
 
     monkeypatch.setattr(studio, "_measure", measure)
-    j = studio.run(studio.submit("রহিম", "আমি ভালো আছি।", engine="fake", seed=5))
+    j = studio.run(studio.submit("রহিম", "আমি ভালো আছি।", engine="fake", mode="max", seed=5))
     c = studio.job(j["id"])["chunks"][0]
     assert len(seen) == made and c["seed"] == seen[kept] and c["metrics"]["cer"] == scores[kept]
     assert [p.name for p in Path(c["path"]).parent.glob("part_*.wav")] == [Path(c["path"]).name]
@@ -141,3 +141,10 @@ def test_maximum_quality_retries_and_keeps_the_best_take(studio, voice, monkeypa
 def test_same_sound_spellings_are_not_errors():
     assert quality.cer("ষোলো ডিসেম্বর উনিশশ একাত্তর", "ষোল ডিসেম্বর উনিশশো একাত্তর") == 0
     assert quality.cer("যদি না যাও", "ওডি না যা") > 0.2
+
+
+def test_default_mode_is_one_take_without_checking(studio, voice, monkeypatch):
+    monkeypatch.setattr(type(studio), "analysis_ready", True)
+    monkeypatch.setattr(studio, "_measure", lambda *a: pytest.fail("Balanced mode must not run the checker"))
+    j = studio.run(studio.submit("রহিম", "আমি ভালো আছি।", engine="fake"))
+    assert j["mode"] == "balanced" and j["status"] == "done"
