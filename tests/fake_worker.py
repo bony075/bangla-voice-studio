@@ -12,6 +12,13 @@ class Fake:
         return {"device": "cpu", "sample_rate": 24000}
 
     def synthesize(self, req, job):
+        if req.get("task") == "tune":
+            return {"device": "cpu", "batch": 2, "text_threads": 1, "audio_threads": 1, "decoder_ms": 900}
+        if "items" in req:
+            return {"items": [self.one(i, job) for i in req["items"]]}
+        return self.one(req, job)
+
+    def one(self, req, job):
         if "CRASH" in req["text"]:
             import os
             os._exit(3)

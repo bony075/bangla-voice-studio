@@ -54,7 +54,7 @@ def main(argv=None):
             c.add_argument(*names, **kw)
         return c
 
-    gen = [(("--voice",), dict(required=True)), (("--engine",), dict(choices=list(registry.ENGINES))), (("--mode",), dict(choices=list(registry.MODES), default=registry.DEFAULT_MODE)),
+    gen = [(("--voice",), dict(required=True)), (("--engine",), dict(choices=list(registry.ENGINES))), (("--mode",), dict(choices=[registry.AUTO, *registry.MODES], default=registry.AUTO)),
            (("--seed",), dict(type=int)), (("--set",), dict(action="append", metavar="NAME=VALUE", dest="params")), (("--out", "-o"), {}),
            (("--overwrite",), dict(action="store_true")), (("--bitrate",), dict(type=int, default=192)), (("--banglish",), dict(action="store_true"))]
     cmd("doctor", "check hardware, engines and tools", (("--json",), dict(action="store_true")))
@@ -109,6 +109,8 @@ def _dispatch(s, a):
             print("GPU      " + ("; ".join(g["name"] + (" (CUDA)" if g["cuda"] else " (not usable for these models)") for g in d["gpus"]) or "none"))
             for e in d["engines"]:
                 print(f"Engine   {e['name']}: " + ("installed" if e["installed"] else f"not installed ({e['missing'][0]})") + ("" if e["enough_ram_now"] else ", low on free RAM right now"))
+            if t := d["tuning"]:
+                print("Tuned    " + (f"{t['batch']} sentences at once, {t.get('text_threads', '?')}/{t['audio_threads']} threads" if t["device"] == "cpu" else "uses the graphics card") + f"; default mode: {d['default_mode']}")
             print("Checker  " + ("installed" if d["quality_checker"] else "not installed"))
             for x in d["problems"]:
                 print("PROBLEM  " + x)

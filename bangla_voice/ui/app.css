@@ -6,6 +6,7 @@ body{margin:0;display:grid;grid-template-columns:224px minmax(0,1fr);background:
 #nav{background:var(--side);border-right:1px solid var(--line);padding:18px 12px;display:flex;flex-direction:column;overflow:auto;height:100vh;position:sticky;top:0}
 .brand{display:flex;gap:10px;align-items:center;font-weight:650;padding:0 8px 18px}
 #links a{display:block;padding:8px 10px;border-radius:8px;color:var(--soft);text-decoration:none}
+#links summary{padding:12px 10px 6px;color:var(--soft);cursor:pointer;font-size:.9em}
 #links a:hover{color:var(--ink);background:var(--panel)}
 #links a[aria-current]{color:var(--ink);background:var(--field);font-weight:600}
 #active{margin:auto 8px 0;padding-top:16px}

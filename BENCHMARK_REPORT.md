@@ -84,13 +84,38 @@ BanglaBox spoke four short sentences three times with each recording (12 single 
 
 Maximum Quality mode reduces the problem by making new takes. In a 9-sentence male-voice script, the first version of the retry rule left three sentences with errors. The present stricter rule left two, and 7 of 9 sentences were heard perfectly.
 
+## Speed (26 December 2026)
+
+One 9-sentence script (about 32 s of audio) through the command line, on the i5-8365U laptop, with loading included. Every sentence was then transcribed and compared by the checker. The laptop throttles when hot and other programs were open, so times vary by about 30%; the two old runs show it.
+
+| Version and mode | Female voice: time, misheard, similarity | Male voice: time, misheard, similarity |
+|---|---|---|
+| Before, Balanced (old default) | 234 s, 0.3%, 0.748 | 156 s, 1.3%, 0.723 |
+| Now, Fast (default on this laptop) | 90 s, 0.3%, 0.730 | 86 s, 0.8%, 0.707 |
+| Now, Balanced | 182 s, 0.3%, 0.745 | not run |
+
+The very first run also measures the computer (107 s instead of 90 s). With the studio open and the engine loaded, 13.3 s of audio took 33 s.
+
+Where the time went:
+
+| Change | Evidence |
+|---|---|
+| Several sentences in one pass of the text model | One step: 55 ms for one sentence, 73 ms for four |
+| The voice part of the prompt is read once | 4.0 s to 1.6 s for three sentences; with the F16 file the results differ by less than 0.001 |
+| Fast: 3 decoder steps, no guidance in the first, 5 s of reference, sentences rendered together | Same speech tokens, 9 sentences: 36 s instead of 148 s. Similarity 0.735 against 0.742 (female), 0.697 against 0.712 (male); a different seed changes it by about 0.006 |
+| Guidance is kept in the later steps | Dropping it there was faster and closer to the exact solution, but similarity fell to 0.723 and 0.682 |
+
+Tried and not used: OpenVINO (no faster than PyTorch on this processor), an 8-bit decoder (about 10% faster, larger error), a second-order solver (much larger error), 8 threads on 4 cores (slower).
+
+Not measured: an NVIDIA card, other processors, and any comparison by ear.
+
 ## Settings chosen from measurements
 
 | Decision | Evidence |
 |---|---|
 | Run the BanglaBox text model in llama.cpp at full precision (F16) | Same output as PyTorch; 0.09 s per step instead of about 2.5 s when memory was short |
-| Use the 8-bit file only for Fast Preview | Same top choice 98.1% of the time, 0.05 s per step |
-| Balanced mode: 8-bit text model and 6 decoder steps | On 3 sentences, the same words heard (no errors) and voice similarity 0.745 against 0.744 with 10 steps; the decoder took about 25% less time and the 8-bit file uses 0.5 GB less memory. Not yet compared by ear |
+| Use the 8-bit file outside Maximum Quality | Same top choice 98.1% of the time, 0.05 s per step |
+| 6 decoder steps instead of 10 outside Maximum Quality | On 3 sentences, the same words heard (no errors) and voice similarity 0.745 against 0.744 with 10 steps; the decoder took about 25% less time and the 8-bit file uses 0.5 GB less memory. Not yet compared by ear |
 | Keep BanglaBox's repaired letter "খ", which the published script replaces | 7.9% misheard with the repair, 24% to 29% without, on one test sentence |
 
 ## Run it yourself

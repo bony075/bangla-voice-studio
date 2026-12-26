@@ -1,12 +1,18 @@
 """Chatterbox-family engine (BanglaBox, Bangladeshi 888k fine-tune). Runs in envs/chatterbox.
 
-Uses the upstream model code unchanged except for the T3 token loop, which adds progress,
-cancellation and seeding. When a GGUF file is configured, the T3 transformer runs in llama.cpp:
-the F16 file reproduces the PyTorch fp32 logits (see BENCHMARK_REPORT.md) and is far faster on a
-CPU. Sampling maths is upstream's in both cases.
+Uses the upstream model code and weights. Three things differ, all for speed (measurements are in
+BENCHMARK_REPORT.md):
+- The T3 token loop speaks several sentences at once. On a processor it runs in llama.cpp; the F16
+  file reproduces the PyTorch fp32 logits.
+- The decoder skips the guidance pass of its first step, which only adds error.
+- The decoder can use the last few seconds of the reference and render several sentences together.
+
+A CUDA graphics card is used when PyTorch can really run on it; any failure there falls back to the CPU.
 """
+import math
 import os
 import sys
+import time
 from pathlib import Path
 
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
@@ -15,9 +21,41 @@ os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 import numpy as np
 import torch
 
-from worker_sdk import serve, write_wav
+from sampling import next_token
+from t3_backends import LlamaBackend, TorchBackend
+from worker_sdk import Cancelled, serve, write_wav
 
 MAX_SPEECH_TOKENS = 1000  # upstream limit: 40 s at 25 tokens/s
+QUIET_TOKEN = 4299        # upstream's "quiet" token, put between sentences that are rendered together
+SAMPLES_PER_TOKEN = 960
+JOINT_TOKENS = 450        # longest stretch of new speech rendered in one go
+
+
+def expected_tokens(text):
+    return int(len(text) * 1.8) + 10
+
+
+def solve(estimator, rate, progress):
+    """Upstream's Euler solver without guidance in the first step.
+
+    Guidance doubles the work of a step. In the very first step, from pure noise, it points away from the exact
+    solution: 4 steps come closer to it without that one. Dropping it in later steps too lowered voice similarity.
+    """
+    def run(x, t_span, mu, mask, spks, cond, meanflow=False):
+        zero = [torch.zeros_like(v) for v in (mu, spks, cond)]
+        steps = len(t_span) - 1
+        for i in range(steps):
+            progress(i, steps)
+            t = t_span[i:i + 1]
+            if i:
+                mu2, spks2, cond2 = (torch.cat([a, b]) for a, b in zip((mu, spks, cond), zero))
+                a, b = estimator(torch.cat([x, x]), torch.cat([mask, mask]), mu2, t.expand(2), spks2, cond2).chunk(2)
+                v = (1 + rate) * a - rate * b
+            else:
+                v = estimator(x, mask, mu, t, spks, cond)
+            x = x + (t_span[i + 1] - t_span[i]) * v
+        return x
+    return run
 
 
 class ChatterboxEngine:
@@ -26,6 +64,35 @@ class ChatterboxEngine:
         self.cond_cache = {}
 
     def load(self, p, job):
+        self.params = p
+        if p.get("device", "auto") != "cpu" and torch.cuda.is_available():
+            try:
+                out = self._load(p, "cuda", job)
+                self._warm_up()
+                return out
+            except (RuntimeError, AssertionError, NotImplementedError) as e:
+                self._leave_gpu(e)
+        return self._load(p, "cpu", job)
+
+    def _leave_gpu(self, why):
+        print(f"The graphics card could not be used, continuing on the processor: {why}", file=sys.stderr, flush=True)
+        self.model = self.backend = None
+        self.cond_cache.clear()
+        torch.cuda.empty_cache()
+
+    def _warm_up(self):
+        """A short run of both models, so a card that cannot do the work is found while loading."""
+        t3 = self.model.t3
+        self.backend.start([np.zeros((2, 8, t3.dim), dtype=np.float32)], 2)
+        self.backend.step([0], np.zeros((1, t3.dim), dtype=np.float32))
+        self._estimator_pass(64)
+
+    @torch.inference_mode()
+    def _estimator_pass(self, frames):
+        f = lambda *s: torch.zeros(*s, device=self.device)
+        self.model.s3gen.flow.decoder.estimator(f(2, 80, frames), f(2, 1, frames) + 1, f(2, 80, frames), f(2), f(2, 80), f(2, 80, frames)).sum().item()
+
+    def _load(self, p, device, job):
         code, base, t3_path = Path(p["code_dir"]), Path(p["base_dir"]), Path(p["t3_path"])
         sys.path.insert(0, str(code))
         from safetensors.torch import load_file
@@ -37,8 +104,9 @@ class ChatterboxEngine:
         from src.chatterbox_.models.voice_encoder import VoiceEncoder
         from src.chatterbox_.tts import ChatterboxTTS
 
-        torch.set_num_threads(int(p.get("threads") or max(1, (os.cpu_count() or 2) // 2)))
-        self.device = "cuda" if torch.cuda.is_available() else "cpu"
+        threads = max(1, (os.cpu_count() or 2) // 2)
+        torch.set_num_threads(int(p.get("audio_threads") or threads))
+        self.device = device
 
         job.progress("loading text model")
         state = load_file(str(t3_path))
@@ -60,16 +128,17 @@ class ChatterboxEngine:
         if leftover:
             raise RuntimeError(f"uninitialised buffers: {leftover}")
         t3.to(self.device).eval()
-        self.threads = torch.get_num_threads()
-        self.llama = None
-        if p.get("gguf_path") and self.device == "cpu":
+        self.backend = None
+        if p.get("gguf_path") and device == "cpu":
             # The PyTorch transformer weights stay memory-mapped and untouched, so they cost no RAM.
             try:
-                from t3_llama import T3Llama
-                self.llama = T3Llama(p["gguf_path"], self.threads)
+                self.backend = LlamaBackend(p["gguf_path"], int(p.get("text_threads") or threads))
             except (ImportError, OSError) as e:
                 # Same results, only slower. Seen when the llama.cpp library cannot load on this system.
                 print(f"llama.cpp is not available ({e}); using PyTorch for the text model", file=sys.stderr, flush=True)
+        self.backend = self.backend or TorchBackend(t3, device)
+        self.speech_emb = t3.speech_emb.weight.detach().float().cpu().numpy()
+        self.speech_pos = t3.speech_pos_emb.emb.weight.detach().float().cpu().numpy()
 
         job.progress("loading voice decoder")
         s3gen = S3Gen()
@@ -86,7 +155,7 @@ class ChatterboxEngine:
         self.model = ChatterboxTTS(t3, s3gen, ve, tok, self.device)
         self.prefix = p.get("text_prefix", "")
         self.cond_cache.clear()
-        return {"device": self.device, "backend": "llama.cpp" if self.llama else "pytorch", "sample_rate": self.model.sr, "vocab": hp.text_tokens_dict_size}
+        return {"device": self.device, "backend": self.backend.name, "sample_rate": self.model.sr, "vocab": hp.text_tokens_dict_size}
 
     def _conditionals(self, refs, exaggeration):
         key = tuple((r, os.stat(r).st_mtime_ns) for r in refs)
@@ -108,76 +177,165 @@ class ChatterboxEngine:
         conds.t3.emotion_adv = exaggeration * torch.ones(1, 1, 1, device=self.device)
         return conds
 
-    @torch.inference_mode()
-    def _speech_tokens(self, cond, text_ids, g, job, estimate):
-        from transformers.generation.logits_process import MinPLogitsWarper, RepetitionPenaltyLogitsProcessor, TopPLogitsWarper
-
+    def _prompt(self, cond, text):
+        """Input embeddings for one sentence, and how many of its characters the model does not know."""
         t3, hp = self.model.t3, self.model.t3.hp
-        bos = torch.full((1, 1), hp.start_speech_token, dtype=torch.long, device=self.device)
-        embeds, _ = t3.prepare_input_embeds(t3_cond=cond, text_tokens=text_ids,
-                                            speech_tokens=bos.expand(2, 1), cfg_weight=g["cfg_weight"])
-        bos_emb = t3.speech_emb(bos) + t3.speech_pos_emb.get_fixed_embedding(0)
-        step_in = torch.cat([embeds, bos_emb.expand(2, -1, -1)], dim=1)
-        rep = RepetitionPenaltyLogitsProcessor(penalty=float(g["repetition_penalty"]))
-        min_p, top_p = MinPLogitsWarper(min_p=g["min_p"]), TopPLogitsWarper(top_p=g["top_p"])
-        ids, past, finished = bos, None, False
-        if self.llama:
-            self.llama.reset()
-        for i in range(MAX_SPEECH_TOKENS):
-            if self.llama:
-                logits = torch.from_numpy(self.llama.feed(step_in.numpy()))
-            else:
-                out = t3.tfmr(inputs_embeds=step_in, past_key_values=past, use_cache=True)
-                past = out.past_key_values
-                logits = t3.speech_head(out.last_hidden_state[:, -1, :])
-            cond_l, uncond_l = logits[0:1], logits[1:2]
-            logits = cond_l + g["cfg_weight"] * (cond_l - uncond_l)
-            logits = rep(ids, logits) / g["temperature"]
-            logits = top_p(ids, min_p(ids, logits))
-            nxt = torch.multinomial(torch.softmax(logits, dim=-1), 1)
-            ids = torch.cat([ids, nxt], dim=1)
-            if nxt.item() == hp.stop_speech_token:
-                finished = True
+        ids = self.model.tokenizer.text_to_tokens(text)
+        unknown = int((ids == self.model.tokenizer.tokenizer.token_to_id("[UNK]")).sum())
+        ids = torch.nn.functional.pad(ids, (1, 1), value=0)
+        ids[:, 0], ids[:, -1] = hp.start_text_token, hp.stop_text_token
+        bos = torch.full((2, 1), hp.start_speech_token, dtype=torch.long, device=self.device)
+        with torch.inference_mode():
+            # cfg_weight only switches the second row to "without text" here.
+            emb, _ = t3.prepare_input_embeds(t3_cond=cond, text_tokens=ids.to(self.device).long().expand(2, -1), speech_tokens=bos, cfg_weight=1.0)
+        first = self.speech_emb[hp.start_speech_token] + self.speech_pos[0]
+        return np.concatenate([emb.float().cpu().numpy(), np.broadcast_to(first, (2, 1, len(first)))], axis=1), unknown
+
+    def _speech_tokens(self, prompts, texts, seeds, g, progress):
+        """Speak all sentences in step, each with its own random numbers."""
+        hp, n = self.model.t3.hp, len(prompts)
+        expect = [expected_tokens(t) for t in texts]
+        limit = [min(MAX_SPEECH_TOKENS, 2 * e + 60) for e in expect]
+        rngs = [np.random.default_rng(s) for s in seeds]
+        ids, finished, live = [[hp.start_speech_token] for _ in range(n)], [False] * n, list(range(n))
+        opts = {k: float(g[k]) for k in ("cfg_weight", "repetition_penalty", "temperature", "min_p")}
+        logits = self.backend.start(prompts, max(limit))
+        while True:
+            still = []
+            for row, i in enumerate(live):
+                t = next_token(logits[row], set(ids[i]), rngs[i], **opts)
+                ids[i].append(t)
+                if t == hp.stop_speech_token:
+                    finished[i] = True
+                elif len(ids[i]) <= limit[i]:
+                    still.append(i)
+            live = still
+            if not live:
                 break
-            if i % 5 == 0:
-                job.progress("speaking", i, max(estimate, i + 1))
-            step_in = (t3.speech_emb(nxt) + t3.speech_pos_emb.get_fixed_embedding(i + 1)).expand(2, -1, -1)
-        toks = ids[0, 1:]
-        return toks[toks < 6561], finished
+            step = len(ids[live[0]]) - 1
+            if step % 5 == 0:
+                progress(min(0.98, sum(min(len(x), e) if i in live else e for i, (x, e) in enumerate(zip(ids, expect))) / sum(expect)))
+            logits = self.backend.step(live, np.stack([self.speech_emb[ids[i][-1]] + self.speech_pos[step] for i in live]))
+        return [[t for t in x[1:] if t < 6561] for x in ids], finished
+
+    @torch.inference_mode()
+    def _render(self, tokens, gen, g, seed, progress):
+        """Speech tokens of one or more sentences -> one waveform each."""
+        keep = int(float(g["prompt_seconds"]) * 25)
+        ref = {**gen, "prompt_token": gen["prompt_token"][:, -keep:], "prompt_feat": gen["prompt_feat"][:, -2 * keep:]}
+        ref["prompt_token_len"] = torch.tensor([ref["prompt_token"].shape[1]], device=self.device)
+        s3, gap, seq, spans = self.model.s3gen, 4, [], []
+        for x in tokens:
+            seq += [QUIET_TOKEN] * gap if seq else []
+            spans.append((len(seq), len(seq) + len(x)))
+            seq += x
+        cfm = s3.flow.decoder
+        cfm.solve_euler = solve(cfm.estimator, cfm.inference_cfg_rate, progress)
+        torch.manual_seed(seed)
+        wav, _ = s3.inference(speech_tokens=torch.tensor([seq], device=self.device), ref_dict=ref, n_cfm_timesteps=int(g["cfm_steps"]))
+        wav = wav.squeeze(0).float().cpu().numpy()
+        out, ramp = [], np.linspace(0, 1, 240, dtype=np.float32)
+        for k, (a, b) in enumerate(spans):  # cut in the middle of the quiet gaps
+            w = wav[max(0, a - gap // 2) * SAMPLES_PER_TOKEN if k else 0:(b + gap // 2) * SAMPLES_PER_TOKEN].copy()
+            if k:
+                w[:240] *= ramp
+            if k < len(spans) - 1:
+                w[-240:] *= ramp[::-1]
+            out.append(w)
+        return out
 
     def synthesize(self, req, job):
         if self.model is None:
             raise RuntimeError("model is not loaded")
+        run = self._tune if req.get("task") == "tune" else self._synthesize
+        try:
+            return run(req, job)
+        except RuntimeError as e:
+            if isinstance(e, Cancelled) or self.device == "cpu":
+                raise
+            self._leave_gpu(e)
+        self._load(self.params, "cpu", job)
+        return run(req, job)
+
+    def _synthesize(self, req, job):
         from src.chatterbox_.tts import punc_norm
 
-        g = {"temperature": 0.5, "repetition_penalty": 1.5, "min_p": 0.05, "top_p": 1.0,
-             "cfg_weight": 0.5, "exaggeration": 0.5, "cfm_steps": 10, **(req.get("params") or {})}
-        seed = int(req.get("seed") or 0)
-        torch.manual_seed(seed)
-        np.random.seed(seed % 2**32)
-
+        g = {"temperature": 0.5, "repetition_penalty": 1.5, "min_p": 0.05, "cfg_weight": 0.5, "exaggeration": 0.5,
+             "cfm_steps": 10, "prompt_seconds": 10, "joint": 0, **(req.get("params") or {})}
+        items = req.get("items") or [req]
+        seeds = [int(i.get("seed") or 0) for i in items]
+        torch.manual_seed(seeds[0])
+        np.random.seed(seeds[0] % 2**32)
         job.progress("reading reference voice")
         conds = self._conditionals(req["references"], float(g["exaggeration"]))
-        text = punc_norm(self.prefix + req["text"].strip())
-        ids = self.model.tokenizer.text_to_tokens(text)
-        unk = self.model.tokenizer.tokenizer.token_to_id("[UNK]")
-        unknown = int((ids == unk).sum())
-        hp = self.model.t3.hp
-        ids = torch.nn.functional.pad(ids, (1, 1), value=0)
-        ids[:, 0], ids[:, -1] = hp.start_text_token, hp.stop_text_token
-        ids = ids.to(self.device).long().expand(2, -1)
-
-        tokens, finished = self._speech_tokens(conds.t3, ids, g, job, estimate=int(len(text) * 1.8))
-        if tokens.numel() < 3:
+        texts = [punc_norm(self.prefix + i["text"].strip()) for i in items]
+        prompts, unknown = zip(*(self._prompt(conds.t3, t) for t in texts))
+        # Reported as one fraction of the whole call: the text model is the first half, the decoder the second.
+        tokens, finished = self._speech_tokens(prompts, texts, seeds, g, lambda f: job.progress("speaking", round(f / 2, 3), 1))
+        if any(len(t) < 3 for t in tokens):
             raise RuntimeError("the model stopped before producing speech; try another seed")
-        job.progress("rendering audio")
-        with torch.inference_mode():
-            wav, _ = self.model.s3gen.inference(speech_tokens=tokens, ref_dict=conds.gen, n_cfm_timesteps=int(g["cfm_steps"]))
-        job.check()
-        # Resemble's imperceptible Perth watermark is always applied, as upstream does.
-        wav = self.model.watermarker.apply_watermark(wav.squeeze(0).cpu().numpy(), sample_rate=self.model.sr)
-        return {**write_wav(req["out_path"], wav, self.model.sr), "truncated": not finished,
-                "unknown_tokens": unknown, "speech_tokens": int(tokens.numel()), "watermark": "perth"}
+        groups = [[0]]
+        for i in range(1, len(tokens)):
+            if g["joint"] and sum(len(tokens[k]) for k in groups[-1]) + len(tokens[i]) <= JOINT_TOKENS:
+                groups[-1].append(i)
+            else:
+                groups.append([i])
+        out = []
+        for n, group in enumerate(groups):
+            wavs = self._render([tokens[i] for i in group], conds.gen, g, seeds[group[0]],
+                                lambda k, steps: job.progress("rendering audio", round(0.5 + (n + k / (steps + 1)) / len(groups) / 2, 3), 1))
+            for i, wav in zip(group, wavs):
+                job.check()
+                # Resemble's imperceptible Perth watermark is always applied, as upstream does.
+                wav = self.model.watermarker.apply_watermark(wav, sample_rate=self.model.sr)
+                out.append({**write_wav(items[i]["out_path"], wav, self.model.sr), "truncated": not finished[i],
+                            "unknown_tokens": unknown[i], "speech_tokens": len(tokens[i]), "watermark": "perth"})
+        return {"items": out, "device": self.device} if req.get("items") else out[0]
+
+    def _tune(self, req, job):
+        """Time a few steps of both models with different settings and keep the fastest. Takes about 15 seconds, once per computer."""
+        if self.device != "cpu":
+            return {"device": self.device, "batch": 4}
+        logical = os.cpu_count() or 2
+        cores = max(1, min(int(req.get("cores") or logical), logical))
+        choices = sorted({cores, logical, *([cores // 2] if cores > 4 else [])})
+        self._estimator_pass(150)
+        audio = {}
+        for _ in range(2):  # twice round, so a processor that warms up does not favour the first one tried
+            for t in choices:
+                job.progress("measuring this computer")
+                torch.set_num_threads(t)
+                at = time.perf_counter()
+                self._estimator_pass(300)
+                audio[t] = min(audio.get(t, math.inf), time.perf_counter() - at)
+        best = min(audio, key=audio.get)
+        torch.set_num_threads(best)
+        out = {"device": "cpu", "audio_threads": best, "decoder_ms": round(audio[best] * 1000), "batch": 1}
+        if self.backend.name != "llama.cpp":
+            return out
+        dim = self.backend.dim
+
+        def step_time(threads, n):
+            job.progress("measuring this computer")
+            if threads != self.backend.threads:
+                self.backend._free()
+                self.backend.threads = threads
+            self.backend.start([np.zeros((2, 16, dim), dtype=np.float32)] * n, 16)
+            took = []
+            for _ in range(12):
+                at = time.perf_counter()
+                self.backend.step(list(range(n)), np.zeros((n, dim), dtype=np.float32))
+                took.append(time.perf_counter() - at)
+            return sorted(took)[4]
+
+        text = {t: step_time(t, 2) for t in choices}
+        threads = min(text, key=text.get)
+        per = {n: step_time(threads, n) / n for n in (1, 2, 3, 4)}
+        batch = 1
+        for n in (2, 3, 4):  # each larger batch needs more memory and delays the first sound, so it must be clearly faster
+            if per[n] < 0.93 * per[batch]:
+                batch = n
+        return {**out, "text_threads": threads, "batch": batch, "step_ms": {n: round(v * n * 1000, 1) for n, v in per.items()}}
 
 
 if __name__ == "__main__":

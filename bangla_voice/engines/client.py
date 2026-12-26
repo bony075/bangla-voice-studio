@@ -38,6 +38,10 @@ class Worker:
         environ.pop("PYTHONHOME", None)
         self.proc = subprocess.Popen([str(python), str(paths.WORKERS / script)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      stderr=self._log, env=environ, cwd=str(paths.ROOT), text=True, encoding="utf-8")
+        try:  # Linux: if memory runs out, the engine is stopped (its job can be resumed) and not the user's other programs
+            Path(f"/proc/{self.proc.pid}/oom_score_adj").write_text("800")
+        except OSError:
+            pass
         self._write_lock, self._job_lock = threading.Lock(), threading.Lock()
         self._current: str | None = None
         self._early = deque(maxlen=20)

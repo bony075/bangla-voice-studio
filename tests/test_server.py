@@ -77,6 +77,8 @@ def test_upload_clone_generate_play_and_delete(web, recording):
             break
         time.sleep(0.05)
     assert j["status"] == "done", j["error"]
+    assert web("GET", "/api/state")[1]["tuning"]["batch"] == 2
+    assert web("POST", "/api/settings", {"measure_again": True})[0] == 200 and web("GET", "/api/state")[1]["tuning"] is None
     r, data = web.raw("GET", "/media?path=" + j["output"], headers={"Range": "bytes=0-3"})
     assert r.status == 206 and data == b"RIFF"
     x = web("POST", f"/api/jobs/{jid}/export", {"format": "mp3", "bitrate": 128})[1]

@@ -41,6 +41,7 @@ class EngineSpec:
     ram_mb: int             # measured peak of the worker process, including memory-mapped model files
     params: tuple = ()
     presets: dict = field(default_factory=dict)  # mode -> {"load": {...}, "params": {...}, "takes": int, "verify": bool}
+    batches: bool = False   # its worker speaks several sentences at once and can measure the computer it runs on
     status: str = "validated"
     fetch: tuple = ()       # names in models.SOURCES
     download_mb: int = 0
@@ -74,9 +75,9 @@ class EngineSpec:
         return out
 
 
-MODES = {"max": "Maximum Quality", "balanced": "Balanced", "fast": "Fast Preview"}
-# One take per sentence, no checking: several times faster than Maximum Quality on a CPU.
-DEFAULT_MODE = "balanced"
+MODES = {"max": "Maximum Quality", "balanced": "Balanced", "fast": "Fast"}
+# "auto" in the API: Balanced, or Fast on a computer that was measured to be slow (see Studio.default_mode).
+AUTO = "auto"
 
 _CHATTERBOX_PARAMS = (
     Param("exaggeration", "Expressiveness", 0.5, 0.25, 1.2, 0.05, "How strongly emotion is carried. High values can sound unstable."),
@@ -85,15 +86,15 @@ _CHATTERBOX_PARAMS = (
     Param("repetition_penalty", "Repetition control", 1.5, 1.0, 2.5, 0.05, "Suppresses stuck or repeated sounds."),
 )
 _CB_PRESETS = {
-    "max": {"params": {"cfm_steps": 10}, "takes": 4, "verify": True},
-    # 6 decoder steps: same words heard and same voice similarity as 10 on a 3-sentence check, decoder about 25% faster.
-    "balanced": {"params": {"cfm_steps": 6}, "takes": 1, "verify": False},
-    "fast": {"params": {"cfm_steps": 4}, "takes": 1, "verify": False},
+    # Decoder cost is steps x (reference + new audio). See "Speed" in BENCHMARK_REPORT.md for what each setting costs and changes.
+    "max": {"params": {"cfm_steps": 10, "prompt_seconds": 10, "joint": 0}, "takes": 4, "verify": True},
+    "balanced": {"params": {"cfm_steps": 6, "prompt_seconds": 10, "joint": 0}, "takes": 1, "verify": False},
+    "fast": {"params": {"cfm_steps": 3, "prompt_seconds": 5, "joint": 1}, "takes": 1, "verify": False},
 }
 
 
 def _fast(gguf):
-    """Balanced and Fast Preview run the text model from the 8-bit file: about half the time per step and
+    """Balanced and Fast run the text model from the 8-bit file: about half the time per step and
     0.5 GB less memory, with the same next-sound choice 98% of the time. Maximum Quality keeps full precision."""
     return {**_CB_PRESETS, **{m: {**_CB_PRESETS[m], "load": {"gguf_path": gguf}} for m in ("balanced", "fast")}}
 
@@ -108,7 +109,7 @@ ENGINES = {e.id: e for e in (
         load_params={"code_dir": "models/banglabox/inference", "base_dir": "models/banglabox/pretrained_models",
                      "t3_path": "models/banglabox/t3_banglabox_merged.safetensors", "gguf_path": "models/banglabox/t3-f16.gguf", "text_prefix": "[bn]"},
         sample_rate=24000, max_chars=180, max_reference_s=10, needs_transcript=False, multi_reference=True, watermark="Perth (Resemble AI)",
-        ram_mb=4100, params=_CHATTERBOX_PARAMS, presets=_fast("models/banglabox/t3-q8_0.gguf"), fetch=("banglabox",), download_mb=3500,
+        ram_mb=4100, batches=True, params=_CHATTERBOX_PARAMS, presets=_fast("models/banglabox/t3-q8_0.gguf"), fetch=("banglabox",), download_mb=3500,
         notes="The published script overwrites the repaired letter খ with ক. This app keeps the repair, so খাবার is not read as কাবার."),
     EngineSpec(
         id="chatterbox888k", name="Bangla Chatterbox 888k", summary="Chatterbox with the text model fully fine-tuned on Bangla (888k steps).",
@@ -119,10 +120,10 @@ ENGINES = {e.id: e for e in (
         load_params={"code_dir": "models/banglabox/inference", "base_dir": "models/banglabox/pretrained_models", "tokenizer": "models/chatterbox888k/tokenizer.json",
                      "t3_path": "models/chatterbox888k/t3_bangla_888k.safetensors", "gguf_path": "models/chatterbox888k/t3-f16.gguf"},
         sample_rate=24000, max_chars=180, max_reference_s=10, needs_transcript=False, multi_reference=True, watermark="Perth (Resemble AI)",
-        ram_mb=4500, params=tuple(dataclasses.replace(p, default={"temperature": 0.3, "repetition_penalty": 1.2}.get(p.key, p.default)) for p in _CHATTERBOX_PARAMS),
+        ram_mb=4500, batches=True, params=tuple(dataclasses.replace(p, default={"temperature": 0.3, "repetition_penalty": 1.2}.get(p.key, p.default)) for p in _CHATTERBOX_PARAMS),
         presets=_CB_PRESETS, fetch=("banglabox", "chatterbox888k"), download_mb=5700,
         notes="Not recommended: in this app's benchmark a speech recogniser misheard about half of what it said (BanglaBox: under 1%). "
-              "Kept for comparison. Fast Preview uses the full-precision file because 8-bit changed this model's choices too much."),
+              "Kept for comparison. Fast uses the full-precision file because 8-bit changed this model's choices too much."),
     EngineSpec(
         id="omnivoice", name="OmniVoice", summary="Multilingual diffusion model covering 600+ languages, not specific to Bangladesh.",
         license="CC-BY-NC-4.0 (weights), Apache-2.0 (code)", commercial_use=False, source="k2-fsa/OmniVoice", revision="3fc979d1cd72492cd679c5ac2611e0d7ac047ba1",

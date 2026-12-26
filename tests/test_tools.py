@@ -157,3 +157,45 @@ def test_worker_sdk_runs_without_unix_only_modules():
     sys.path.insert(0, str(ROOT / "engines"))
     import worker_sdk
     assert worker_sdk.peak_rss_mb() > 10
+
+
+def load_setup():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("bvs_setup", ROOT / "scripts/setup.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+@pytest.mark.parametrize("line,build", [
+    ("8.6, 12288, 546.17", ("2.6.0", "cu126")), ("12.0, 16303, 572.60", ("2.7.1", "cu128")), ("8.6, 2048, 546.17", None),
+    ("8.6, 12288, 470.223.02", None), ("3.5, 4096, 560.1", None), ("[N/A], 8192, 550.1", None), ("", None)])
+def test_graphics_card_build(line, build):
+    assert load_setup().torch_build(line) == build
+
+
+def test_new_copy_takes_models_from_the_old_one(tmp_path, monkeypatch):
+    m, old = load_setup(), tmp_path / "old"
+    (old / "models/banglabox/sub").mkdir(parents=True)
+    (old / "models/banglabox/sub/a.bin").write_bytes(b"weights")
+    monkeypatch.setattr(m, "ROOT", tmp_path / "new")
+    (tmp_path / "new/models").mkdir(parents=True)
+    m.reuse_models(old)
+    assert (tmp_path / "new/models/banglabox/sub/a.bin").read_bytes() == b"weights" and (old / "models/banglabox/sub/a.bin").exists()
+    assert [p.name for p in (tmp_path / "new/models").iterdir()] == ["banglabox"]
+
+
+def test_sampler_matches_the_reference_maths():
+    import numpy as np
+    sys.path.insert(0, str(ROOT / "engines"))
+    from sampling import next_token
+    rng, opts = np.random.default_rng(0), dict(cfg_weight=0.5, repetition_penalty=1.5, temperature=0.5, min_p=0.05)
+    logits, seen = rng.normal(0, 3, (2, 50)).astype(np.float32), {3, 7}
+    x = logits[0] + 0.5 * (logits[0] - logits[1])
+    for t in seen:
+        x[t] = x[t] * 1.5 if x[t] < 0 else x[t] / 1.5
+    p = np.exp(x / 0.5) / np.exp(x / 0.5).sum()
+    p[p < 0.05 * p.max()] = 0
+    p /= p.sum()
+    got = np.bincount([next_token(logits, seen, rng, **opts) for _ in range(20000)], minlength=50) / 20000
+    assert np.abs(got - p).max() < 0.015 and not got[p == 0].any()

@@ -6,7 +6,7 @@ connection after the models are downloaded.
 
 Three ways to use it:
 
-- **Studio window**: 12 pages (Voice Cloning, Text to Speech, Voice Library, Batch, SRT to Speech, Audio Editor, Quality Benchmark and more).
+- **Studio window**: opens on Voice Cloning, with Voice Library, History and Settings beside it. Batch, SRT to Speech, Audio Editor, Quality Benchmark and other pages are under "More tools".
 - **Command line**: `./studio.sh tts "আমি ভালো আছি।" --voice "My voice" -o hello.mp3`
 - **Claude Code plugin** `bangla-voice`: `/bangla-voice:clone`, `/bangla-voice:tts` and eight more skills, backed by a local MCP server.
 
@@ -18,9 +18,9 @@ The studio and the command line work without Claude Code. Claude Code itself nee
 |---|---|
 | Recommended engine | **BanglaBox** (Chatterbox adapted to Bangladeshi Bangla, MIT license) |
 | Text heard correctly by a speech recogniser | 99.8% (female) and 99.1% (male) of letters on two test voices (see [BENCHMARK_REPORT.md](BENCHMARK_REPORT.md)) |
-| Speed on a 4-core laptop CPU | about 8 seconds of work per second of speech (a 1-minute script takes about 8 minutes) |
+| Speed on a 4-core laptop CPU | under 3 seconds of work per second of speech in the default mode (a 1-minute script takes about 3 minutes); Balanced about 6, Maximum Quality longer |
 | Memory | about 4 GB while generating |
-| GPU | not needed. An NVIDIA GPU would be faster, but that path has not been tested |
+| GPU | not needed. Setup detects an NVIDIA card (4 GB or more) and installs support for it; that path has not been run on a real card, and falls back to the processor if it fails |
 
 These figures are automatic measurements. Nobody has listened to the results and scored naturalness or accent yet, so this project makes no claim of ElevenLabs-level quality. The Quality Benchmark page lets you do that listening yourself.
 
@@ -29,20 +29,20 @@ These figures are automatic measurements. Nobody has listened to the results and
 You need Python 3.10 or newer, FFmpeg (`sudo apt install ffmpeg`) and about 15 GB of free disk space.
 
 ```bash
-scripts/setup.sh            # programs + BanglaBox + speech checker, asks before downloading 4.4 GB
+scripts/setup.sh            # programs + BanglaBox, all that voice cloning needs; asks before downloading 3.5 GB
 ./studio.sh                 # opens the studio window
 ./studio.sh doctor          # checks hardware, engines and FFmpeg
 ```
 
-Options: `scripts/setup.sh --engines banglabox omnivoice indicf5 checker`, `--no-models`, `--yes`, `--shortcut` (adds a menu entry).
+Options: `scripts/setup.sh --engines banglabox omnivoice indicf5 checker`, `--cpu` (ignore an NVIDIA card), `--no-models`, `--yes`, `--shortcut` (adds a menu entry).
 Everything is installed inside this folder (`envs/`, `models/`). Your voices and audio are kept in `~/.local/share/bangla-voice-studio`
 (set `BANGLA_VOICE_DATA` to use another folder).
 
 ## Windows
 
-Double-click **`Start-Windows.cmd`**. The first time, it asks, then installs Python 3.12 and FFmpeg through winget if they are missing, sets up the programs and the BanglaBox model (about 4.4 GB) and puts a "Bangla Voice Studio" icon on the desktop. After that, the same file or the icon opens the studio.
+Double-click **`Start-Windows.cmd`**. The first time, it asks, then installs Python 3.12 and FFmpeg through winget if they are missing, sets up the programs and the BanglaBox model (about 3.5 GB) and puts a "Bangla Voice Studio" icon on the desktop. After that, the same file or the icon opens the studio. If you unpack a newer version into another folder, it takes the models from the old one, so they are not downloaded again.
 
-Windows has its own lock files (`engines/*.win.lock`, same versions plus the Windows-only `colorama` and `pywin32`). Every pinned package was checked to exist for Windows, but **the setup has not been run on a real Windows computer yet**. If Windows says it protected your PC, choose More info, then Run anyway.
+Windows has its own lock files (`engines/*.win.lock`, same versions plus the Windows-only `colorama` and `pywin32`). Every pinned package was checked to exist for Windows, and the setup finished on one real Windows computer, but **a complete generation on Windows has not been confirmed yet**. If Windows says it protected your PC, choose More info, then Run anyway.
 
 ## Clone a voice
 
@@ -51,7 +51,9 @@ Windows has its own lock files (`engines/*.win.lock`, same versions plus the Win
 3. The studio rates the recording (noise, echo, clipping, length) and says what to fix. The original file is never changed.
 4. Type Bangla text and press **Generate speech**.
 
-**Balanced** (the default) makes each sentence once. **Maximum Quality** has a speech recogniser listen to every sentence and generates it again, up to three times, when it hears a mistake, then keeps the best take; it is several times slower. **Fast Preview** is quicker and lower in quality.
+**Automatic** (the default) picks **Fast** or **Balanced** from the measured speed of your computer. Both make each sentence once; Balanced spends about twice the work on rendering. **Maximum Quality** has a speech recogniser listen to every sentence and generates it again, up to three times, when it hears a mistake, then keeps the best take; it is several times slower and needs the speech checker (`scripts/setup.sh --engines banglabox checker`).
+
+The first generation measures your computer for about 15 seconds: how many threads and how many sentences at once are fastest. The result is kept until the hardware changes; Settings has a button to measure again. Finished sentences can be played while the rest is being made.
 
 Speed depends most on free memory: with less than about 4 GB free, the computer swaps and generation can become ten times slower. Close browser tabs before long jobs.
 

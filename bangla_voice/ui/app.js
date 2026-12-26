@@ -148,13 +148,13 @@ const voicePick = (value) => select(S.voices.length ? S.voices.map(v => [v.id, v
 
 // Engine, mode and the controls the chosen model really has.
 function generatorSettings() {
-  const eng = select(S.engines.map(e => [e.id, e.name + (e.installed ? "" : " (not installed)"), !e.installed]), S.engine), mode = select(Object.entries(S.modes), S.default_mode || "balanced");
+  const eng = select(S.engines.map(e => [e.id, e.name + (e.installed ? "" : " (not installed)"), !e.installed]), S.engine), mode = select([["auto", `Automatic (${S.modes[S.default_mode]})`], ...Object.entries(S.modes)], "auto");
   const about = h("p", { class: "quiet" }), box = h("div"), vals = {};
   const paint = () => {
     const e = engine(eng.value);
     for (const k in vals) delete vals[k];
     about.replaceChildren(e.summary + " " + (e.commercial_use ? `License: ${e.license}.` : `License: ${e.license}. Personal, non-commercial use only.`) +
-      (mode.value === "max" ? (S.checker ? " Each part is checked by a speech recogniser and redone if words are missing." : " Install the speech checker in Model Manager to have every part verified.") : mode.value === "fast" ? " Lower quality, for a quick listen." : " Each part is made once, without checking. Use Maximum Quality for important audio; it is several times slower."));
+      (mode.value === "max" ? (S.checker ? " Each part is checked by a speech recogniser and redone if words are missing." : " Install the speech checker in Model Manager to have every part verified.") : !S.tuning ? " The first time, this computer is measured for about 15 seconds to find its fastest settings." : " Each part is made once, without checking. Use Maximum Quality for important audio; it is several times slower."));
     box.replaceChildren(...e.params.map(p => {
       const out = h("span", { class: "quiet" }, String(p.default)), r = h("input", { type: "range", min: p.low, max: p.high, step: p.step, value: p.default, oninput: () => { vals[p.key] = +r.value; out.textContent = r.value; } });
       return field(p.label, r, h("span", {}, out, " · ", p.help));
@@ -165,7 +165,7 @@ function generatorSettings() {
   const pause = Object.entries({ sentence: "After a sentence", paragraph: "After a paragraph", clause: "Inside a long sentence" }).map(([k, t]) => [k, t, h("input", { type: "number", min: 0, max: 5, step: .05, value: S.pauses[k] })]);
   const bang = check("Convert Banglish (ami bhalo achi) to Bangla", false);
   return {
-    el: h("div", {}, h("div", { class: "row" }, field("Voice model", eng), field("Quality", mode)), about,
+    el: h("div", {}, h("div", { class: "row" }, S.engines.filter(e => e.installed).length > 1 && field("Voice model", eng), field("Quality", mode)), about,
       h("details", {}, h("summary", {}, "More settings"), h("h3", {}, "Model controls"), box, h("h3", {}, "Pauses in seconds"), h("p", { class: "quiet" }, "Added when the parts are joined, not by the voice model."), h("div", { class: "row" }, pause.map(([, t, i]) => field(t, i))), field("Seed", seed, "The same seed, text and settings give the same reading."), bang)),
     get: () => ({ engine: eng.value, mode: mode.value, params: { ...vals }, seed: seed.value ? +seed.value : null, pauses: Object.fromEntries(pause.map(([k, , i]) => [k, +i.value])), banglish: bang.input.checked }),
     engine: () => eng.value, onengine: f => eng.addEventListener("change", f),
@@ -206,12 +206,18 @@ function exportRow(id) {
 }
 // Live view of one generation.
 function jobView(id, { original, parts } = {}) {
-  const el = h("div"); let last = "";
+  const el = h("div"), now = h("div"), made = h("div"), shown = new Set(); let last = "";
   const paint = guard(async () => {
     const j = await api("GET", `/api/jobs/${id}`), key = [j.status, j.output, j.duration, j.chunks.map(c => c.status + c.path).join()].join("|");
     if (j.status === "running" || j.status === "queued") {
       last = "";
-      el.replaceChildren(h("div", { class: "bar", role: "progressbar", "aria-valuenow": Math.round(j.progress * 100) }, h("i", { style: `width:${j.progress * 100}%` })),
+      if (!made.isConnected) { made.replaceChildren(); shown.clear(); el.replaceChildren(now, made); }
+      // Finished sentences can be played while the rest is being made. They are added once, so playback is not interrupted.
+      for (const c of j.chunks) if (c.status === "done" && c.path && !shown.has(c.path) && j.chunks.length > 1) {
+        if (!shown.size) made.append(h("h3", {}, "Ready so far"));
+        shown.add(c.path); made.append(h("div", { class: "part" }, h("p", {}, c.text), player(c.path)));
+      }
+      now.replaceChildren(h("div", { class: "bar", role: "progressbar", "aria-valuenow": Math.round(j.progress * 100) }, h("i", { style: `width:${j.progress * 100}%` })),
         h("div", { class: "row space" }, h("span", {}, j.status === "queued" ? "Waiting for its turn" : `${Math.round(j.progress * 100)}% · ${j.stage || "starting"}`, h("span", { class: "quiet" }, j.elapsed ? `  ${took(j.elapsed)} so far` : "")),
           h("button", { type: "button", class: "danger", onclick: guard(() => api("POST", `/api/jobs/${id}/cancel`, {})) }, "Cancel")));
       return;
@@ -274,8 +280,8 @@ const pages = {
       sessionStorage.voice = v.id; toast(`${v.name} is saved and ready to use.`); await go();
     });
     const left = h("div", { class: "panel" }, h("h2", {}, "Add a voice"), dropzone(add, { multiple: true, title: "Drop a voice recording here", hint: "6 to 15 seconds of one person speaking, in a quiet room" }), h("div", { class: "row", style: "margin-top:12px" }, micButton(f => add([f]))), list, how,
-      field("Voice name", name), field("What is said in the recording", tr, "Leave it empty to have it written down automatically when a model needs it."),
-      h("details", {}, h("summary", {}, "Prepare the recording"), h("p", { class: "quiet" }, "Your original file is always kept unchanged."), h("div", { class: "row" }, field("Start (s)", a), field("End (s)", b)), trim, level, noise), ok, h("div", { style: "margin-top:16px" }, save));
+      field("Voice name", name),
+      h("details", {}, h("summary", {}, "Prepare the recording"), field("What is said in the recording", tr, "Only some extra voice models need this. BanglaBox does not."), h("p", { class: "quiet" }, "Your original file is always kept unchanged."), h("div", { class: "row" }, field("Start (s)", a), field("End (s)", b)), trim, level, noise), ok, h("div", { style: "margin-top:16px" }, save));
 
     const pick = voicePick(), ref = h("div"), g = generatorSettings(), sc = scriptBox(), out = h("div"); sc.banglish = () => g.get().banglish;
     const voice = () => S.voices.find(v => v.id === pick.value);
@@ -423,15 +429,17 @@ const pages = {
     const w = h("input", { placeholder: "BRAC" }), s = h("input", { placeholder: "ব্র্যাক" }), add = h("button", { type: "button" }, "Add");
     add.onclick = () => busy(add, async () => { await api("POST", "/api/dictionary", { term: w.value, spoken: s.value }); await go(); });
     root.append(...head("Settings"), h("div", { class: "two" }, h("div", {}, h("div", { class: "panel" }, h("h2", {}, "Appearance"), seg), h("div", { class: "panel" }, h("h2", {}, "Pronunciation dictionary"), h("p", { class: "quiet" }, "Names and words that should always be read your way."), h("div", { class: "row", style: "align-items:end" }, field("Written", w), field("Spoken", s), add), h("table", { style: "margin-top:14px" }, Object.entries(dict).map(([a, b]) => h("tr", {}, h("td", {}, a), h("td", {}, b), h("td", { class: "num" }, h("button", { type: "button", class: "danger", "aria-label": `Delete ${a}`, onclick: guard(async () => { await api("POST", "/api/dictionary/delete", { term: a }); await go(); }) }, "Delete"))))))),
-      h("div", { class: "panel" }, h("h2", {}, "This computer"), h("table", {}, [["System", `${d.os}, ${d.arch}`], ["Processor", `${d.cpu.name}, ${d.cpu.cores} cores`], ["Memory", `${(d.ram_mb.available / 1024).toFixed(1)} GB free of ${(d.ram_mb.total / 1024).toFixed(1)} GB`], ["Graphics", d.gpus.map(g => g.name + (g.cuda ? " (used)" : " (not usable for voice models)")).join(", ") || "None"], ["Disk", `${d.disk_free_gb} GB free`], ["FFmpeg", d.ffmpeg || "Missing"]].map(([k, v]) => h("tr", {}, h("th", {}, k), h("td", {}, v)))), [...d.problems, ...d.advice].map(p => h("p", { class: "warn", style: "margin-top:10px" }, p)), h("h3", {}, "Your library"), h("p", { class: "path" }, S.data_dir), h("p", { class: "quiet" }, "Recordings and generated audio are stored only in this folder."))));
+      h("div", { class: "panel" }, h("h2", {}, "This computer"), h("table", {}, [["System", `${d.os}, ${d.arch}`], ["Processor", `${d.cpu.name}, ${d.cpu.cores} cores`], ["Memory", `${(d.ram_mb.available / 1024).toFixed(1)} GB free of ${(d.ram_mb.total / 1024).toFixed(1)} GB`], ["Graphics", d.gpus.map(g => g.name + (g.cuda ? d.tuning && d.tuning.device !== "cpu" ? " (used)" : " (NVIDIA)" : " (not usable for voice models)")).join(", ") || "None"], ["Speed settings", !d.tuning ? "Measured at the first generation" : d.tuning.device === "cpu" ? `${d.tuning.batch} sentences at once, ${d.tuning.audio_threads} threads, ${S.modes[d.default_mode]} quality by default` : "Uses the graphics card"], ["Disk", `${d.disk_free_gb} GB free`], ["FFmpeg", d.ffmpeg || "Missing"]].map(([k, v]) => h("tr", {}, h("th", {}, k), h("td", {}, v)))), d.tuning && h("button", { type: "button", style: "margin-top:10px", onclick: guard(async () => { await api("POST", "/api/settings", { measure_again: true }); toast("This computer will be measured again at the next generation."); await go(); }) }, "Measure speed again"), [...d.problems, ...d.advice].map(p => h("p", { class: "warn", style: "margin-top:10px" }, p)), h("h3", {}, "Your library"), h("p", { class: "path" }, S.data_dir), h("p", { class: "quiet" }, "Recordings and generated audio are stored only in this folder."))));
   }],
 };
 
 // ---- navigation ----------------------------------------------------------------------------
+const MAIN = ["clone", "library", "history", "settings"];
 async function go() {
   const id = location.hash.slice(1) in pages ? location.hash.slice(1) : "clone";
   leave.splice(0).forEach(f => f());
-  $("#links").replaceChildren(...Object.entries(pages).map(([k, [t]]) => h("a", { href: "#" + k, "aria-current": k === id ? "page" : null }, t)));
+  const link = k => h("a", { href: "#" + k, "aria-current": k === id ? "page" : null }, pages[k][0]), extra = Object.keys(pages).filter(k => !MAIN.includes(k));
+  $("#links").replaceChildren(...MAIN.map(link), h("details", { open: extra.includes(id) }, h("summary", {}, "More tools"), extra.map(link)));
   const root = h("div"), page = $("#page");
   try { await refresh(); page.replaceChildren(root); await pages[id][1](root); } catch (e) { page.replaceChildren(h("div", { class: "panel bad" }, e.message)); }
   document.title = pages[id][0] + " – Bangla Voice Studio";

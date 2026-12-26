@@ -41,8 +41,9 @@ def route(method, pattern):
 
 
 class App:
-    def __init__(self, data_dir=None):
+    def __init__(self, data_dir=None, preload=False):
         self.studio = Studio(data_dir)
+        self.studio.preload = preload
         self.studio.start_queue()
         self.token = secrets.token_urlsafe(24)
         self.tasks: dict[str, dict] = {}
@@ -104,7 +105,7 @@ def _engine(e):
 @route("GET", "/api/state")
 def _(app, b):
     s = app.studio
-    return {"voices": s.voices(), "engines": [_engine(e) for e in registry.ENGINES.values()], "engine": s.default_engine(), "modes": registry.MODES, "default_mode": registry.DEFAULT_MODE,
+    return {"voices": s.voices(), "engines": [_engine(e) for e in registry.ENGINES.values()], "engine": s.default_engine(), "modes": registry.MODES, "default_mode": s.default_mode(), "tuning": s.tuning(),
             "pauses": PAUSES, "consent": CONSENT, "theme": s.db.setting("theme", "dark"), "checker": s.analysis_ready, "data_dir": str(s.dir),
             "criteria": benchmark.RATED, "weights": benchmark.WEIGHTS, "sentences": benchmark.SENTENCES}
 
@@ -119,6 +120,9 @@ def _(app, b):
     if "engine" in b:
         registry.get(b["engine"])
         app.studio.db.set_setting("engine", b["engine"])
+    if b.get("measure_again"):
+        app.studio.db.set_setting("tuning", None)
+        app.studio.release_engine()
     if b.get("theme") in ("dark", "light"):
         app.studio.db.set_setting("theme", b["theme"])
 
@@ -176,7 +180,7 @@ def _(app, b):
 
 
 def _submit(app, b, text, **extra):
-    return app.studio.submit(b.get("voice", ""), text, engine=b.get("engine"), mode=b.get("mode", registry.DEFAULT_MODE), params=b.get("params"), seed=b.get("seed"), pauses=b.get("pauses"),
+    return app.studio.submit(b.get("voice", ""), text, engine=b.get("engine"), mode=b.get("mode") or registry.AUTO, params=b.get("params"), seed=b.get("seed"), pauses=b.get("pauses"),
                              banglish=bool(b.get("banglish")), already_spoken=bool(b.get("already_spoken")), **extra)
 
 
@@ -422,8 +426,8 @@ class Handler(BaseHTTPRequestHandler):
             self._reply(code, f.read(end - start + 1), mimetypes.guess_type(p.name)[0] or "application/octet-stream", **head)
 
 
-def make_server(data_dir=None, port=0) -> ThreadingHTTPServer:
-    app = App(data_dir)
+def make_server(data_dir=None, port=0, preload=False) -> ThreadingHTTPServer:
+    app = App(data_dir, preload)
     srv = ThreadingHTTPServer(("127.0.0.1", port), type("H", (Handler,), {"app": app}))
     srv.daemon_threads = True
     srv.app = app
@@ -447,7 +451,7 @@ def open_window(url):
 
 
 def serve(data_dir=None, port=0, window=True) -> int:
-    srv = make_server(data_dir, port)
+    srv = make_server(data_dir, port, preload=True)
     print(f"Bangla Voice Studio is running. Open {srv.url}\nPress Ctrl+C to stop.", flush=True)
     if window:
         open_window(srv.url)

@@ -4,7 +4,7 @@
 
 **Everything listed under "Passed" was run on this computer.** Speech quality by ear, the owner's own voice, NVIDIA GPUs, Windows and macOS have not been tested.
 
-## Automated tests: 80 passed
+## Automated tests: 92 passed
 
 Run with `envs/app/bin/python -m pytest tests`. They take under a minute and need no models: a stand-in engine that produces tones, not speech, exercises the application around the model.
 
@@ -12,9 +12,9 @@ Run with `envs/app/bin/python -m pytest tests`. They take under a minute and nee
 |---|---|---|
 | `test_text.py` | 34 | Numbers, dates, money, abbreviations, English words, sentence splitting |
 | `test_audio.py` | 13 | Recording analysis, trimming, noise reduction, joining, export |
-| `test_studio.py` | 18 | Consent, voices, generation, cancel and resume, crashes, retry rule, subtitles, bad input |
+| `test_studio.py` | 20 | Consent, voices, generation, cancel and resume, crashes, retry rule, subtitles, bad input |
 | `test_server.py` | 5 | The studio window's local server |
-| `test_tools.py` | 10 | Command line, model checks, benchmark, MCP server over stdio, plugin files |
+| `test_tools.py` | 20 | Setup (graphics card choice, reuse of models), sampling maths, command line, model checks, benchmark, MCP server over stdio, plugin files |
 
 ## Passed with the real models
 

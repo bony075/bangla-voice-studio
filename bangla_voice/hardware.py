@@ -55,6 +55,19 @@ def gpus():
     return found
 
 
+_fingerprint = None
+
+
+def fingerprint() -> str:
+    """Changes when the processor, memory or graphics card does, so old measurements are not reused."""
+    global _fingerprint
+    if _fingerprint is None:
+        cards = ",".join(g["name"] for g in gpus() if g["cuda"])
+        gpu_build = any(paths.env_python("chatterbox").parent.parent.rglob("torch-*+cu*.dist-info")) if cards else False
+        _fingerprint = f"{_cpu_name()}|{psutil.cpu_count(False)}/{psutil.cpu_count()}|{round(psutil.virtual_memory().total / 2**30)} GB|{cards}|{'gpu' if gpu_build else 'cpu'} build"
+    return _fingerprint
+
+
 def diagnose() -> dict:
     vm, sw, disk = psutil.virtual_memory(), psutil.swap_memory(), shutil.disk_usage(paths.ROOT)
     info = {

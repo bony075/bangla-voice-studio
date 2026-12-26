@@ -41,6 +41,6 @@ They accept only validated arguments (ids, absolute paths to audio files, export
 
 - **"Bangla Voice Studio is not installed on this computer"**: run `scripts/setup.sh`, or set `BANGLA_VOICE_ROOT` to the studio folder.
 - **Tools missing in Claude Code**: run `claude plugin list` and `/mcp`; restart Claude Code after installing.
-- **Generation is slow**: on a CPU it takes about 8 seconds per second of speech. Use `get_generation_status` with `wait_seconds` to follow it.
+- **Generation is slow**: on a CPU it takes about 3 seconds per second of speech in the default mode. Use `get_generation_status` with `wait_seconds` to follow it.
 
 Claude Code needs an internet connection and an account; the studio itself does not.

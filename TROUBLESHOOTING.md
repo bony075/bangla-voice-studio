@@ -18,7 +18,7 @@ Logs are in the library folder (`~/.local/share/bangla-voice-studio/logs/`): one
 
 | Problem | Fix |
 |---|---|
-| Very slow, or the computer freezes | The engine needs about 4 GB of free memory. Close browser tabs and other large programs. `doctor` shows free memory |
+| Very slow, or the computer freezes | The engine needs about 4 GB of free memory. Close browser tabs and other large programs. `doctor` shows free memory. If other programs were busy during the first generation, press "Measure speed again" in Settings |
 | `The engine ran out of memory` / `stopped unexpectedly` | Same as above. Generation can be resumed; finished sentences are kept |
 | Words missing or mispronounced | Use Maximum Quality. Check **See how it will be read**. Add the word to the pronunciation dictionary. Try another seed |
 | The voice does not sound like the person | Use 6 to 15 seconds of clean speech without music, echo or other voices. Add a second clip of the same person. Recording quality matters more than any setting |

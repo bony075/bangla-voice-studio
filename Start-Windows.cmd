@@ -10,19 +10,32 @@ set "PYTHONUTF8=1"
 set "PYTHONIOENCODING=utf-8"
 title Bangla Voice Studio
 call :find_ffmpeg
-if exist "envs\.ready" goto run
+if not exist "envs\tools\Scripts\python.exe" goto first
+"envs\tools\Scripts\python.exe" scripts\setup.py --check
+if not errorlevel 1 goto run
+echo.
+echo  This copy of Bangla Voice Studio needs to finish or update its setup. It needs internet for this.
+echo  What is already downloaded is kept. If this computer has an NVIDIA graphics card, about 3 GB is added so it can be used.
+echo.
+goto ask
+
+:first
 
 echo.
 echo  Bangla Voice Studio: first-time setup
 echo  -------------------------------------
 echo  This is done once. It installs:
 echo    - Python 3.12 and FFmpeg, if this computer does not have them (through winget)
-echo    - the program files, about 3 GB, inside this folder
-echo    - the BanglaBox voice model and the speech checker, about 4.4 GB
+echo    - the program files, about 2 GB, inside this folder (about 3 GB more if there is an NVIDIA graphics card, to use it)
+echo    - the BanglaBox voice model, about 3.5 GB
 echo  It needs internet now, about 15 GB of free disk and 16 GB of RAM.
 echo  After this, the studio works without internet.
 echo.
+
+:ask
 choice /c YN /m "Start setup"
+rem An installed copy still works when its update is declined.
+if errorlevel 2 if exist "envs\app\Scripts\python.exe" goto run
 if errorlevel 2 exit /b 0
 
 call :find_python
@@ -52,7 +65,6 @@ echo.
 echo Setting up the studio. This takes a while; a stopped download continues when you run this file again.
 "%PY%" scripts\setup.py --yes
 if errorlevel 1 goto fail
-echo ready> "envs\.ready"
 call :shortcut
 
 :run

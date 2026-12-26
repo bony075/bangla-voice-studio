@@ -43,7 +43,7 @@ def test_generate_export_and_reuse(studio, voice, tmp_path):
 
 
 def test_cancel_then_resume_keeps_finished_parts(studio, voice):
-    jid = submit(studio, voice, "প্রথম বাক্যটি এখানে লেখা আছে এবং এটি যথেষ্ট লম্বা একটি বাক্য হিসেবে গণ্য হবে। SLOW দ্বিতীয় বাক্যটি একটু সময় নিয়ে তৈরি হবে কারণ এটি ধীরগতির বাক্য।", already_spoken=True)
+    jid = submit(studio, voice, "প্রথম বাক্যটি এখানে লেখা আছে এবং এটি যথেষ্ট লম্বা একটি বাক্য হিসেবে গণ্য হবে। আরেকটি বাক্য প্রথমটির সঙ্গে একসাথে তৈরি হবে কারণ দুটি একসাথে হয়। SLOW দ্বিতীয় বাক্যটি একটু সময় নিয়ে তৈরি হবে কারণ এটি ধীরগতির বাক্য।", already_spoken=True)
     t = threading.Thread(target=studio.run, args=(jid,))
     t.start()
     while studio.job(jid)["chunks"][0]["status"] != "done":
@@ -145,6 +145,25 @@ def test_same_sound_spellings_are_not_errors():
 
 def test_default_mode_is_one_take_without_checking(studio, voice, monkeypatch):
     monkeypatch.setattr(type(studio), "analysis_ready", True)
-    monkeypatch.setattr(studio, "_measure", lambda *a: pytest.fail("Balanced mode must not run the checker"))
+    monkeypatch.setattr(studio, "_measure", lambda *a: pytest.fail("only Maximum Quality runs the checker"))
     j = studio.run(studio.submit("রহিম", "আমি ভালো আছি।", engine="fake"))
-    assert j["mode"] == "balanced" and j["status"] == "done"
+    assert j["mode"] == "fast" and j["status"] == "done"
+
+
+def test_computer_is_measured_once_and_sentences_are_batched(studio, voice, monkeypatch):
+    from bangla_voice.engines.client import Worker
+    calls, real = [], Worker.call
+    monkeypatch.setattr(Worker, "call", lambda self, op, *a, **k: calls.append(k) or real(self, op, *a, **k))
+    text = "একটি বেশ লম্বা বাক্য এখানে লেখা হলো। আরেকটি বেশ লম্বা বাক্য এখানে লেখা হলো। শেষ বেশ লম্বা বাক্য এখানে লেখা হলো।"
+    assert studio.tuning() is None and studio.default_mode() == "fast"
+    for _ in range(2):
+        j = studio.run(studio.submit("রহিম", text, engine="fake"))
+        assert j["status"] == "done" and [c["status"] for c in j["chunks"]] == ["done"] * 3
+    assert sum(k.get("task") == "tune" for k in calls) == 1
+    assert [len(k["items"]) for k in calls if "items" in k] == [2, 1, 2, 1]
+    # A faster computer gets Balanced; other hardware is measured again.
+    t = studio.tuning()
+    studio.db.set_setting("tuning", {**t, "decoder_ms": 100})
+    assert studio.default_mode() == "balanced"
+    studio.db.set_setting("tuning", {**t, "computer": "another one"})
+    assert studio.tuning() is None
