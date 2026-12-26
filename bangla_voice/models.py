@@ -51,7 +51,7 @@ def _size_mb(path: Path) -> int:
 
 def _run(cmd, log: Path, tick, env=None):
     with open(log, "ab") as out:
-        p = subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT, env=env, cwd=paths.ROOT)
+        p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, env=env, cwd=paths.ROOT)
         try:
             while p.poll() is None:
                 tick()

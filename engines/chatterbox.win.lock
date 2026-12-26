@@ -132,7 +132,7 @@ librosa==0.11.0
     # via
     #   -c engines/chatterbox.lock
     #   -r engines/chatterbox.in
-llama-cpp-python==0.3.38
+llama-cpp-python==0.3.36
     # via
     #   -c engines/chatterbox.lock
     #   -r engines/chatterbox.in

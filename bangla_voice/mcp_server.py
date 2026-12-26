@@ -87,7 +87,7 @@ def _destination(p: str, overwrite: bool) -> Path:
 
 
 def _brief(j) -> dict:
-    out = {"job_id": j["id"], "title": j["title"], "status": j["status"], "progress_percent": round(100 * j["progress"]), "stage": j["stage"], "voice": j["voice_name"], "engine": j["engine"],
+    out = {"job_id": j["id"], "title": j["title"], "status": j["status"], "progress_percent": round(100 * j["progress"]), "stage": j["stage"] or studio().waiting_for(j), "voice": j["voice_name"], "engine": j["engine"],
            "mode": j["mode"], "elapsed_seconds": round(j["elapsed"] or 0), "audio_path": j["output"], "audio_seconds": j["duration"], "error": j["error"], "ai_generated": True}
     if "chunks" in j:
         out["parts_done"] = f"{sum(c['status'] == 'done' for c in j['chunks'])} of {len(j['chunks'])}"
@@ -261,7 +261,7 @@ def launch_studio() -> dict:
     log = studio().dir / "logs" / "studio.log"
     with open(log, "wb") as out:
         p = subprocess.Popen([sys.executable, "-m", "bangla_voice", "studio"], cwd=paths.ROOT, stdin=subprocess.DEVNULL, stdout=out, stderr=out,
-                             **({"creationflags": 0x00000208} if os.name == "nt" else {"start_new_session": True}))
+                             **({"creationflags": 0x08000200} if os.name == "nt" else {"start_new_session": True}))  # own group, no console window
     for _ in range(40):
         if b"is running" in log.read_bytes():
             return {"opened": True}  # the address holds a session key, so it is not repeated here

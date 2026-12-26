@@ -204,6 +204,12 @@ function exportRow(id) {
     return b;
   }), rate, level);
 }
+// Start a generation and show it. Pressing again while the same text is being made does not make it twice.
+async function generate(out, body, opts) {
+  const r = await api("POST", "/api/generate", body);
+  if (r.job === sessionStorage.job && out.firstChild) return toast("This text is already being made. Its progress is shown below.");
+  sessionStorage.job = r.job; out.replaceChildren(jobView(r.job, opts));
+}
 // Live view of one generation.
 function jobView(id, { original, parts } = {}) {
   const el = h("div"), now = h("div"), made = h("div"), shown = new Set(); let last = "";
@@ -217,8 +223,10 @@ function jobView(id, { original, parts } = {}) {
         if (!shown.size) made.append(h("h3", {}, "Ready so far"));
         shown.add(c.path); made.append(h("div", { class: "part" }, h("p", {}, c.text), player(c.path)));
       }
+      const queued = j.status === "queued", left = !queued && j.elapsed > 30 && j.progress > .03 ? j.elapsed * (1 - j.progress) / j.progress : null;
       now.replaceChildren(h("div", { class: "bar", role: "progressbar", "aria-valuenow": Math.round(j.progress * 100) }, h("i", { style: `width:${j.progress * 100}%` })),
-        h("div", { class: "row space" }, h("span", {}, j.status === "queued" ? "Waiting for its turn" : `${Math.round(j.progress * 100)}% · ${j.stage || "starting"}`, h("span", { class: "quiet" }, j.elapsed ? `  ${took(j.elapsed)} so far` : "")),
+        h("div", { class: "row space" }, h("span", {}, queued ? j.waiting : `${Math.round(j.progress * 100)}% · ${j.stage || "starting"}`,
+          h("span", { class: "quiet" }, j.elapsed && !queued ? `  ${took(j.elapsed)} so far${left ? `, about ${took(left)} left` : ""}` : ""), queued && j.waiting.startsWith("Waiting") && [" ", h("a", { href: "#history" }, "Show all")]),
           h("button", { type: "button", class: "danger", onclick: guard(() => api("POST", `/api/jobs/${id}/cancel`, {})) }, "Cancel")));
       return;
     }
@@ -288,7 +296,7 @@ const pages = {
     const showRef = () => { const v = voice(); ref.replaceChildren(...(v ? [player(v.clips[0].original, "Original voice")] : [])); };
     pick.addEventListener("change", showRef); showRef();
     const make = h("button", { type: "button", class: "main", disabled: !S.voices.length }, "Generate speech");
-    make.onclick = () => busy(make, async () => { const r = await api("POST", "/api/generate", { voice: pick.value, ...sc.get(), ...g.get() }); sessionStorage.job = r.job; out.replaceChildren(jobView(r.job, { original: voice().clips[0].original })); });
+    make.onclick = () => busy(make, () => generate(out, { voice: pick.value, ...sc.get(), ...g.get() }, { original: voice().clips[0].original }));
     if (sessionStorage.job && voice()) out.append(jobView(sessionStorage.job, { original: voice().clips[0].original }));
     root.append(...head("Voice Cloning", "Add a recording of a voice, then have it read any Bangla text. Everything stays on this computer."),
       h("div", { class: "two" }, left, h("div", { class: "panel" }, h("h2", {}, "Speak with a voice"), field("Voice", pick), ref, sc.el, g.el, h("div", { style: "margin:18px 0" }, make), out)));
@@ -298,7 +306,7 @@ const pages = {
     const pick = voicePick(), g = generatorSettings(), sc = scriptBox(14), out = h("div"), title = h("input", { placeholder: "Optional" }); sc.banglish = () => g.get().banglish;
     const open = h("button", { type: "button" }, "Open a text file"), fi = h("input", { type: "file", accept: ".txt", hidden: true, onchange: async () => { const t = $("textarea.script", root); t.value = await fi.files[0].text(); t.dispatchEvent(new Event("input")); fi.value = ""; } }); open.onclick = () => fi.click();
     const make = h("button", { type: "button", class: "main", disabled: !S.voices.length }, "Generate speech");
-    make.onclick = () => busy(make, async () => { const r = await api("POST", "/api/generate", { voice: pick.value, title: title.value, ...sc.get(), ...g.get() }); sessionStorage.job = r.job; out.replaceChildren(jobView(r.job, { parts: true })); });
+    make.onclick = () => busy(make, () => generate(out, { voice: pick.value, title: title.value, ...sc.get(), ...g.get() }, { parts: true }));
     if (sessionStorage.job) out.append(jobView(sessionStorage.job, { parts: true }));
     root.append(...head("Text to Speech", "Any length works. Long scripts are split at sentence ends, saved part by part, and can be resumed."),
       h("div", { class: "two" }, h("div", { class: "panel" }, sc.el, h("div", { class: "row", style: "margin-top:10px" }, open, fi)), h("div", {}, h("div", { class: "panel" }, field("Voice", pick), field("Project name", title), g.el, h("div", { style: "margin-top:18px" }, make)), h("div", { class: "panel" }, h("h2", {}, "Result"), out))));
@@ -429,7 +437,7 @@ const pages = {
     const w = h("input", { placeholder: "BRAC" }), s = h("input", { placeholder: "ব্র্যাক" }), add = h("button", { type: "button" }, "Add");
     add.onclick = () => busy(add, async () => { await api("POST", "/api/dictionary", { term: w.value, spoken: s.value }); await go(); });
     root.append(...head("Settings"), h("div", { class: "two" }, h("div", {}, h("div", { class: "panel" }, h("h2", {}, "Appearance"), seg), h("div", { class: "panel" }, h("h2", {}, "Pronunciation dictionary"), h("p", { class: "quiet" }, "Names and words that should always be read your way."), h("div", { class: "row", style: "align-items:end" }, field("Written", w), field("Spoken", s), add), h("table", { style: "margin-top:14px" }, Object.entries(dict).map(([a, b]) => h("tr", {}, h("td", {}, a), h("td", {}, b), h("td", { class: "num" }, h("button", { type: "button", class: "danger", "aria-label": `Delete ${a}`, onclick: guard(async () => { await api("POST", "/api/dictionary/delete", { term: a }); await go(); }) }, "Delete"))))))),
-      h("div", { class: "panel" }, h("h2", {}, "This computer"), h("table", {}, [["System", `${d.os}, ${d.arch}`], ["Processor", `${d.cpu.name}, ${d.cpu.cores} cores`], ["Memory", `${(d.ram_mb.available / 1024).toFixed(1)} GB free of ${(d.ram_mb.total / 1024).toFixed(1)} GB`], ["Graphics", d.gpus.map(g => g.name + (g.cuda ? d.tuning && d.tuning.device !== "cpu" ? " (used)" : " (NVIDIA)" : " (not usable for voice models)")).join(", ") || "None"], ["Speed settings", !d.tuning ? "Measured at the first generation" : d.tuning.device === "cpu" ? `${d.tuning.batch} sentences at once, ${d.tuning.audio_threads} threads, ${S.modes[d.default_mode]} quality by default` : "Uses the graphics card"], ["Disk", `${d.disk_free_gb} GB free`], ["FFmpeg", d.ffmpeg || "Missing"]].map(([k, v]) => h("tr", {}, h("th", {}, k), h("td", {}, v)))), d.tuning && h("button", { type: "button", style: "margin-top:10px", onclick: guard(async () => { await api("POST", "/api/settings", { measure_again: true }); toast("This computer will be measured again at the next generation."); await go(); }) }, "Measure speed again"), [...d.problems, ...d.advice].map(p => h("p", { class: "warn", style: "margin-top:10px" }, p)), h("h3", {}, "Your library"), h("p", { class: "path" }, S.data_dir), h("p", { class: "quiet" }, "Recordings and generated audio are stored only in this folder."))));
+      h("div", { class: "panel" }, h("h2", {}, "This computer"), h("table", {}, [["System", `${d.os}, ${d.arch}`], ["Processor", `${d.cpu.name}, ${d.cpu.cores} cores`], ["Memory", `${(d.ram_mb.available / 1024).toFixed(1)} GB free of ${(d.ram_mb.total / 1024).toFixed(1)} GB`], ["Graphics", d.gpus.map(g => g.name + (!g.cuda ? " (not usable for voice models)" : !d.tuning ? " (NVIDIA)" : d.tuning.device !== "cpu" ? " (used)" : ` (not used: ${d.tuning.card_problem || (d.tuning.safer ? "the voice engine crashed with it" : "the processor was faster")})`)).join(", ") || "None"], ["Speed settings", !d.tuning ? "Measured at the first generation" : `${d.tuning.device === "cpu" ? "" : d.tuning.text_on === "card" ? "Everything on the graphics card, " : "Text on the processor and sound on the graphics card at the same time, "}${d.tuning.batch} sentence${d.tuning.batch > 1 ? "s" : ""} at once, ${d.tuning.text_threads || d.tuning.audio_threads} threads, ${S.modes[d.default_mode]} quality by default${d.tuning.safer > 1 ? " (compatibility mode: the faster library does not run on this computer)" : ""}`], ["Disk", `${d.disk_free_gb} GB free`], ["FFmpeg", d.ffmpeg || "Missing"]].map(([k, v]) => h("tr", {}, h("th", {}, k), h("td", {}, v)))), d.tuning && h("button", { type: "button", style: "margin-top:10px", onclick: guard(async () => { await api("POST", "/api/settings", { measure_again: true }); toast("This computer will be measured again at the next generation."); await go(); }) }, "Measure speed again"), [...d.problems, ...d.advice].map(p => h("p", { class: "warn", style: "margin-top:10px" }, p)), h("h3", {}, "Your library"), h("p", { class: "path" }, S.data_dir), h("p", { class: "quiet" }, "Recordings and generated audio are stored only in this folder."))));
   }],
 };
 
@@ -446,4 +454,4 @@ async function go() {
 }
 addEventListener("hashchange", () => { go(); $("#page").focus(); scrollTo(0, 0); });
 go();
-setInterval(async () => { try { const n = (await api("GET", "/api/jobs")).filter(j => j.status === "running" || j.status === "queued").length; $("#active").textContent = n ? `${n} generation${n > 1 ? "s" : ""} in progress` : "Works offline"; } catch { $("#active").textContent = "Studio stopped"; } }, 4000);
+setInterval(async () => { try { const jobs = await api("GET", "/api/jobs"), n = s => jobs.filter(j => j.status === s).length, now = n("running"), next = n("queued"); $("#active").textContent = [now && `${now} generation${now > 1 ? "s" : ""} in progress`, next && `${next} waiting`].filter(Boolean).join(", ") || "Works offline"; } catch { $("#active").textContent = "Studio stopped"; } }, 4000);

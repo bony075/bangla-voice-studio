@@ -19,7 +19,8 @@ class AudioError(Exception):
 def _ffmpeg(args: list[str], data: bytes | None = None) -> bytes:
     try:
         p = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", *args] if data is None
-                           else ["ffmpeg", "-hide_banner", "-loglevel", "error", *args], input=data, capture_output=True)
+                           else ["ffmpeg", "-hide_banner", "-loglevel", "error", *args], capture_output=True,
+                           **({"stdin": subprocess.DEVNULL} if data is None else {"input": data}))
     except FileNotFoundError:
         raise AudioError("FFmpeg is not installed. It is needed for MP3/M4A files and MP3 export.") from None
     if p.returncode:
@@ -30,7 +31,8 @@ def _ffmpeg(args: list[str], data: bytes | None = None) -> bytes:
 def probe(path) -> dict:
     try:
         p = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries",
-                            "stream=sample_rate,channels,codec_name:format=duration", "-of", "json", str(path)], capture_output=True, text=True)
+                            "stream=sample_rate,channels,codec_name:format=duration", "-of", "json", str(path)],
+                           stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace")
     except FileNotFoundError:
         raise AudioError("FFmpeg (ffprobe) is not installed.") from None
     info = json.loads(p.stdout or "{}")

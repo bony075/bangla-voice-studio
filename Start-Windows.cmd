@@ -1,7 +1,7 @@
 @echo off
 rem Bangla Voice Studio for Windows: double-click this file.
 rem The first time, it installs what is needed (asking first); after that it opens the studio.
-rem Written for Windows 10 and 11. Not yet tried on a real Windows computer: see KNOWN_LIMITATIONS.md.
+rem For Windows 10 and 11. What has been tested so far is in TEST_REPORT.md.
 setlocal
 cd /d "%~dp0"
 set "SELF=%~f0"

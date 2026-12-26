@@ -3,6 +3,8 @@ import os
 import struct
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -145,6 +147,45 @@ def test_plugin_without_the_studio_explains_itself(tmp_path):
     assert r.returncode and "setup.sh" in r.stderr and not r.stdout
 
 
+def test_work_done_ahead_is_used_only_when_it_is_asked_for():
+    sys.path.insert(0, str(ROOT / "engines"))
+    from worker_sdk import Ahead, Cancelled
+    done, news, ahead, others = [], [], Ahead(), threading.active_count()
+
+    def work(name, steps=3):
+        def run(progress):
+            for i in range(steps):
+                progress(i / steps)
+                time.sleep(0.02)
+            done.append((name, threading.current_thread() is threading.main_thread()))
+            if name == "bad" and len(done) == 1:
+                raise RuntimeError("only the first time")
+            return name.upper()
+        return run
+
+    ahead.start(["a"], work("a"))
+    assert ahead.do(["a"], work("a"), news.append) == "A" and done == [("a", False)] and news  # made in the second thread, once
+    done.clear()
+    ahead.start(["b"], work("b", 5000))  # not what is asked for next: it is stopped at once
+    at = time.time()
+    assert ahead.do(["c"], work("c"), news.append) == "C" and done == [("c", True)] and time.time() - at < 5
+    done.clear()
+    ahead.start(["bad"], work("bad"))  # a failure ahead happens again where it is reported, or not at all
+    assert ahead.do(["bad"], work("bad"), news.append) == "BAD" and done == [("bad", False), ("bad", True)]
+
+    news.clear()
+    ahead.start(["e"], lambda progress: time.sleep(1) or "E")  # nothing new, so nothing is said
+    assert ahead.do(["e"], None, news.append) == "E" and news == [0.0]
+
+    def cancel():
+        raise Cancelled()
+    ahead.start(["d"], work("d", 5000))
+    with pytest.raises(Cancelled):
+        ahead.do(["d"], work("d"), news.append, cancel)
+    ahead.stop()
+    assert threading.active_count() == others
+
+
 def test_worker_sdk_runs_without_unix_only_modules():
     """Windows has no 'resource' module: the worker library must still load and report memory or nothing."""
     code = ("import builtins, sys; real = builtins.__import__\n"
@@ -157,6 +198,11 @@ def test_worker_sdk_runs_without_unix_only_modules():
     sys.path.insert(0, str(ROOT / "engines"))
     import worker_sdk
     assert worker_sdk.peak_rss_mb() > 10
+
+
+def test_windows_llama_build_runs_without_avx512():
+    """Other published versions stop at once on most processors (see engines/chatterbox.in). Disassemble ggml-cpu.dll before changing this."""
+    assert "\nllama-cpp-python==0.3.36\n" in (ROOT / "engines/chatterbox.win.lock").read_text()
 
 
 def load_setup():

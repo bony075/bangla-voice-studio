@@ -22,7 +22,7 @@ def available_mb() -> int:
 
 def _out(*cmd):
     try:
-        return subprocess.run(cmd, capture_output=True, text=True, timeout=15).stdout.strip()
+        return subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=15).stdout.strip()
     except (OSError, subprocess.TimeoutExpired):
         return ""
 
@@ -32,6 +32,13 @@ def _cpu_name():
         for line in Path("/proc/cpuinfo").read_text().splitlines():
             if line.startswith("model name"):
                 return line.split(":", 1)[1].strip()
+    if os.name == "nt":
+        import winreg
+        try:
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as k:
+                return " ".join(winreg.QueryValueEx(k, "ProcessorNameString")[0].split())
+        except OSError:
+            pass
     return platform.processor() or platform.machine()
 
 
@@ -46,8 +53,9 @@ def gpus():
     found = []
     q = _out("nvidia-smi", "--query-gpu=name,memory.total,driver_version", "--format=csv,noheader,nounits")
     for line in q.splitlines():
-        name, mem, drv = (x.strip() for x in line.split(","))
-        found.append({"name": name, "vram_mb": int(mem), "driver": drv, "cuda": True})
+        part = [x.strip() for x in line.split(",")]
+        if len(part) == 3:  # anything else is a message, such as "NVIDIA-SMI has failed because..."
+            found.append({"name": part[0], "vram_mb": int(part[1]) if part[1].isdigit() else None, "driver": part[2], "cuda": True})
     if not found and shutil.which("lspci"):
         for line in _out("lspci").splitlines():
             if any(k in line for k in ("VGA", "3D controller", "Display controller")):
@@ -59,12 +67,13 @@ _fingerprint = None
 
 
 def fingerprint() -> str:
-    """Changes when the processor, memory or graphics card does, so old measurements are not reused."""
+    """Changes when the processor, memory, graphics card or engine software does, so old measurements are not reused."""
     global _fingerprint
     if _fingerprint is None:
         cards = ",".join(g["name"] for g in gpus() if g["cuda"])
-        gpu_build = any(paths.env_python("chatterbox").parent.parent.rglob("torch-*+cu*.dist-info")) if cards else False
-        _fingerprint = f"{_cpu_name()}|{psutil.cpu_count(False)}/{psutil.cpu_count()}|{round(psutil.virtual_memory().total / 2**30)} GB|{cards}|{'gpu' if gpu_build else 'cpu'} build"
+        env = paths.env_python("chatterbox").parent.parent
+        software = sorted({p.name.removesuffix(".dist-info") for lib in ("Lib", "lib/python3*") for name in ("torch", "llama_cpp_python") for p in env.glob(f"{lib}/site-packages/{name}-*.dist-info")})
+        _fingerprint = f"{_cpu_name()}|{psutil.cpu_count(False)}/{psutil.cpu_count()}|{round(psutil.virtual_memory().total / 2**30)} GB|{cards}|{' '.join(software)}"
     return _fingerprint
 
 

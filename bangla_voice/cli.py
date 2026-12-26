@@ -110,7 +110,10 @@ def _dispatch(s, a):
             for e in d["engines"]:
                 print(f"Engine   {e['name']}: " + ("installed" if e["installed"] else f"not installed ({e['missing'][0]})") + ("" if e["enough_ram_now"] else ", low on free RAM right now"))
             if t := d["tuning"]:
-                print("Tuned    " + (f"{t['batch']} sentences at once, {t.get('text_threads', '?')}/{t['audio_threads']} threads" if t["device"] == "cpu" else "uses the graphics card") + f"; default mode: {d['default_mode']}")
+                where = "" if t["device"] == "cpu" else "everything on the graphics card, " if t.get("text_on") == "card" else "text on the processor and sound on the graphics card, "
+                print(f"Tuned    {where}{t['batch']} sentences at once, {t.get('text_threads', '?')}/{t['audio_threads']} threads" + (", compatibility mode" if t.get("safer", 0) > 1 else "") + f"; default mode: {d['default_mode']}")
+                if t["device"] == "cpu" and any(g["cuda"] for g in d["gpus"]):
+                    print("         The graphics card is not used: " + (t.get("card_problem") or ("the voice engine crashed with it" if t.get("safer") else "the processor was faster")))
             print("Checker  " + ("installed" if d["quality_checker"] else "not installed"))
             for x in d["problems"]:
                 print("PROBLEM  " + x)

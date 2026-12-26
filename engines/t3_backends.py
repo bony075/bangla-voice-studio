@@ -10,6 +10,7 @@ the weights from memory. Both classes share one interface:
 `room` is how many steps may follow.
 """
 import ctypes
+import logging
 
 import numpy as np
 
@@ -22,6 +23,7 @@ class LlamaBackend:
         import llama_cpp as L
         self.L, self.threads, self.ctx, self.shape = L, threads, None, (0, 0)
         self.known = []  # [(embeddings, saved state)], newest last: prompt beginnings that need not be read again
+        logging.getLogger("llama-cpp-python").setLevel(logging.WARNING)  # its thousands of debug lines would bury real problems in the log
         L.llama_backend_init()
         mp = L.llama_model_default_params()
         mp.n_gpu_layers = 0
@@ -48,6 +50,10 @@ class LlamaBackend:
         if not self.ctx:
             raise MemoryError("could not create the llama.cpp context")
         self.shape = (n, length)
+
+    def use_threads(self, threads):
+        self._free()
+        self.threads = threads
 
     def _free(self):
         if self.ctx:
@@ -111,7 +117,7 @@ class LlamaBackend:
 
 
 class TorchBackend:
-    """PyTorch, for graphics cards. Shorter prompts are padded on the left and masked."""
+    """PyTorch: on a graphics card, or where llama.cpp does not run. Shorter prompts are padded on the left and masked."""
     name = "pytorch"
 
     def __init__(self, t3, device):

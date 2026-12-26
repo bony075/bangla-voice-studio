@@ -6,8 +6,10 @@ import os
 import random
 import re
 import shutil
+import sys
 import threading
 import time
+import traceback
 from pathlib import Path
 
 import numpy as np
@@ -24,8 +26,12 @@ from .text.normalize import normalize
 CONSENT = "I own this voice, or the speaker has explicitly allowed me to clone it."
 PAUSES = {"clause": 0.12, "sentence": 0.35, "paragraph": 0.7, "end": 0.0}
 MAX_FILE_MB = 500
-SLOW_DECODER_MS = 150  # one guided decoder pass over 6 s of audio; above this, Balanced keeps the user waiting
+SLOW_DECODER_MS = 200  # one guided decoder pass over 6 s of audio; above this, Balanced takes about as long as the speech itself, or longer
 ANALYSIS_FILES = ("asr/model.bin", "ecapa/embedding_model.ckpt")
+# Ways to run an engine that can speak several sentences at once, fastest first: as measured; without the graphics card; and with
+# PyTorch alone, which is slowest but runs everywhere. After a crash or hang, the next one is used.
+SAFER = ({}, {"device": "cpu"}, {"device": "cpu", "gguf_path": None})
+TUNED = ("device", "text_on", "text_threads", "audio_threads")  # measured settings that the engine is loaded with
 
 
 class StudioError(Exception):
@@ -37,7 +43,6 @@ def _engine_lock(path: Path, waiting):
     """Only one process may hold an engine in memory. Released by the OS if the process dies."""
     f = open(path, "a+b")
     try:
-        told = False
         while True:
             try:
                 if os.name == "nt":
@@ -49,8 +54,6 @@ def _engine_lock(path: Path, waiting):
                     fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 break
             except OSError:
-                if not told:
-                    told = True
                 waiting()
                 time.sleep(0.5)
         yield
@@ -71,6 +74,8 @@ class Studio:
         self._use = threading.RLock()
         self._active: Worker | None = None
         self.preload = False  # the studio window turns this on
+        self._warming: str | None = None  # what the engine is doing while it is loaded ahead of the first generation
+        self._safer = 0  # the place in SAFER to start from, after a crash or hang
         self._wake, self._stop, self._thread = threading.Event(), threading.Event(), None
         self._recover()
 
@@ -107,12 +112,15 @@ class Studio:
             self._analysis.close()
             self._analysis = None
 
-    def release_engine(self):
-        """Close the loaded engine, so the next generation starts fresh."""
+    def release_engine(self, forget=False):
+        """Close the loaded engine, so the next generation starts fresh. With `forget`, this computer is measured again."""
         if not self._use.acquire(blocking=False):
             raise StudioError("Wait for the running generation to finish first.")
         try:
             self._unload()
+            if forget:
+                self._safer = 0
+                self.db.set_setting("tuning", None)
         finally:
             self._use.release()
 
@@ -129,39 +137,53 @@ class Studio:
     def default_mode(self) -> str:
         """As good as this computer can do without a long wait."""
         t = self.tuning()
-        return "balanced" if t and (t["device"] != "cpu" or t["decoder_ms"] < SLOW_DECODER_MS) else "fast"
+        return "balanced" if t and t["decoder_ms"] < SLOW_DECODER_MS else "fast"
 
     def _get_tts(self, spec, mode, on_progress) -> Worker:
         params, tuned = spec.resolve(mode), self.tuning() if spec.batches else None
-        if tuned:
-            params.update({k: tuned[k] for k in ("text_threads", "audio_threads") if k in tuned})
-        key = (spec.id, tuple(sorted(spec.resolve(mode).items())))
+        key = (spec.id, tuple(sorted(params.items())))
         if self._tts and self._tts.alive and self._tts_key == key:
             return self._tts
         self._unload(tts=True, analysis=hardware.available_mb() < spec.ram_mb + 1500)
         if missing := spec.missing():
             raise StudioError(f"{spec.name} is not installed (missing {missing[0]}). Open Model Manager to install it.")
-        w = Worker(spec.env, spec.worker, self.dir / "logs" / f"{spec.id}.log")
-        self._active = w
-        try:
-            w.call("load", on_progress, params=params)
-            if spec.batches and not tuned:
-                self._tune(w, on_progress)
-        except BaseException:
-            w.close()
-            raise
+        if tuned:
+            self._safer = max(self._safer, tuned.get("safer", 0))
+            params.update({k: tuned[k] for k in TUNED if k in tuned})
+        while True:
+            w = self._active = Worker(spec.env, spec.worker, self.dir / "logs" / f"{spec.id}.log")
+            try:
+                w.call("load", on_progress, params={**params, **(SAFER[self._safer] if spec.batches else {})})
+                if spec.batches and not tuned:
+                    self._tune(w, on_progress)
+                break
+            except BaseException as e:
+                w.close()
+                if not self._step_down(spec, e):
+                    raise
         self._tts, self._tts_key = w, key
         return w
 
+    def _step_down(self, spec, e) -> bool:
+        """After the engine crashed or hung: whether there is a safer way to run it. If so, that is used from now on."""
+        if not spec.batches or getattr(e, "kind", "") not in ("worker_died", "stuck"):
+            return False
+        card = any(g["cuda"] for g in hardware.gpus())
+        safer = [n for n in range(self._safer + 1, len(SAFER)) if n != 1 or card]
+        self._safer = safer[0] if safer else 0  # if even the safest way fails, the way it is run is not the reason
+        if safer:
+            print(f"Starting the voice engine again with {SAFER[self._safer]}, because: {e}", file=sys.stderr, flush=True)
+        return bool(safer)
+
     def _tune(self, worker, on_progress):
         try:
-            r = worker.call("synthesize", on_progress, task="tune", cores=psutil.cpu_count(False))
+            r = worker.call("synthesize", on_progress, task="tune", cores=psutil.cpu_count(False), memory_mb=psutil.virtual_memory().total >> 20)
         except EngineError as e:
             if not worker.alive or e.kind == "out_of_memory":
                 raise
             return  # measuring only makes it faster; the standard settings still work
-        keep = ("device", "batch", "text_threads", "audio_threads", "decoder_ms", "step_ms")
-        self.db.set_setting("tuning", {"computer": hardware.fingerprint(), **{k: r[k] for k in keep if k in r}})
+        keep = (*TUNED, "batch", "decoder_ms", "step_ms", "card_problem")
+        self.db.set_setting("tuning", {"computer": hardware.fingerprint(), "safer": self._safer, **{k: r[k] for k in keep if k in r}})
 
     def _get_analysis(self, on_progress=None) -> Worker:
         if not self.analysis_ready:
@@ -169,7 +191,11 @@ class Studio:
         if not (self._analysis and self._analysis.alive):
             self._unload(tts=hardware.available_mb() < 2000, analysis=True)
             w = Worker("analysis", "analysis_worker.py", self.dir / "logs" / "analysis.log")
-            w.call("load", on_progress, params={"asr_dir": str(paths.MODELS / "asr"), "ecapa_dir": str(paths.MODELS / "ecapa")})
+            try:
+                w.call("load", on_progress, params={"asr_dir": str(paths.MODELS / "asr"), "ecapa_dir": str(paths.MODELS / "ecapa")})
+            except BaseException:
+                w.close()
+                raise
             self._analysis = w
         self._active = self._analysis
         return self._analysis
@@ -328,8 +354,10 @@ class Studio:
         return next((e.id for e in registry.ENGINES.values() if e.installed), next(iter(registry.ENGINES)))
 
     def submit(self, voice, text, *, engine=None, mode=registry.AUTO, params=None, seed=None, pauses=None, title=None, already_spoken=False,
-               banglish=False, cues=None, batch=None) -> str:
-        """Save a generation job. Nothing is generated until run() or the queue picks it up."""
+               banglish=False, cues=None, batch=None, once=False) -> str:
+        """Save a generation job. Nothing is generated until run() or the queue picks it up.
+
+        With `once`, asking for the same thing while it is still being made gives the job that is making it."""
         v = self.voice(voice)
         spec = registry.get(engine or self.default_engine())
         mode = self.default_mode() if mode == registry.AUTO else mode
@@ -358,6 +386,11 @@ class Studio:
         rows = [r for r in rows if re.search(r"\w", r["text"])]
         if not rows:
             raise StudioError("Enter some text to speak.")
+        if once:
+            for j in self.db.all("SELECT id, settings FROM jobs WHERE status IN ('queued','running') AND cancel=0 AND owner=? AND voice_id=? AND engine=? AND mode=? AND spoken_text=?",
+                                 self.owner, v["id"], spec.id, mode, spoken_text):
+                if j["settings"]["params"] == (params or {}) and j["settings"]["pauses"] == pauses and seed in (None, j["settings"]["seed"]):
+                    return j["id"]
         jid, now = new_id(), time.time()
         (self.dir / "jobs" / jid).mkdir()
         self.db.insert("jobs", id=jid, title=(title or " ".join(text.split())[:60]).strip() or "Untitled", voice_id=v["id"], voice_name=v["name"], engine=spec.id,
@@ -380,6 +413,18 @@ class Studio:
         if batch:
             return self.db.all("SELECT * FROM jobs WHERE batch=? ORDER BY created", batch)
         return self.db.all("SELECT * FROM jobs ORDER BY created DESC LIMIT ?", int(limit))
+
+    def waiting_for(self, j) -> str:
+        """Why a queued generation has not started yet, for the user."""
+        if j["status"] != "queued":
+            return ""
+        if self._warming and j["owner"] == self.owner:
+            return f"Getting the voice engine ready: {self._warming}"
+        now = self.db.one("SELECT title, progress FROM jobs WHERE status='running' AND owner=? LIMIT 1", j["owner"])
+        if not now:
+            return "Starting"
+        more = self.db.one("SELECT COUNT(*) AS n FROM jobs WHERE status='queued' AND owner=? AND created<?", j["owner"], j["created"])["n"]
+        return f"Waiting for “{now['title'][:40]}” ({round(100 * now['progress'])}% done)" + (f" and {more} more" if more else "")
 
     def cancel(self, jid):
         j = self.job(jid, chunks=False)
@@ -437,14 +482,14 @@ class Studio:
                 on_progress(fraction, stage)
 
         try:
-            with self._engines(lambda: report(0, "waiting for another generation to finish")):
+            with self._engines(lambda: report(0, "waiting: another Bangla Voice Studio window is using the voice engine")):
                 self._generate(jid, report)
             self.assemble(jid)
             self.db.touch("jobs", jid, status="done", stage="", progress=1.0, elapsed=before + time.monotonic() - started)
         except JobCancelled:
             self.db.touch("jobs", jid, status="interrupted" if self._stop.is_set() else "cancelled", stage="", cancel=0)
         except (EngineError, StudioError, audio.AudioError, OSError) as e:
-            if isinstance(e, EngineError) and e.kind in ("out_of_memory", "worker_died"):
+            if isinstance(e, EngineError) and e.kind in ("out_of_memory", "worker_died", "stuck"):
                 self._unload()
             self.db.touch("jobs", jid, status="failed", stage="", error=str(e))
         except Exception as e:
@@ -476,6 +521,10 @@ class Studio:
         todo = [c for c in pending if c["status"] == "pending"]
 
         for attempt in range(takes):
+            def wanted(c):
+                seed = (c["seed"] if c["seed"] and not attempt else j["settings"]["seed"] + c["position"] * 1009 + attempt * 100_003) % 2**31
+                return {"text": c["text"], "seed": seed, "out_path": str(folder / f"part_{c['position']:04d}_t{attempt}_{seed}.wav")}
+
             worker, k = None, 0
             while k < len(todo):
                 size, first = 1, todo[k]["position"]
@@ -489,12 +538,17 @@ class Studio:
                 worker = worker or self._get_tts(spec, j["mode"], tick)
                 self._active = worker
                 size = min((self.tuning() or {}).get("batch", 1) if spec.batches else 1, len(todo) - k)
-                group, items = todo[k:k + size], []
-                for c in group:
-                    seed = (c["seed"] if c["seed"] and not attempt else j["settings"]["seed"] + c["position"] * 1009 + attempt * 100_003) % 2**31
-                    items.append({"text": c["text"], "seed": seed, "out_path": str(folder / f"part_{c['position']:04d}_t{attempt}_{seed}.wav")})
-                r = worker.call("synthesize", tick, references=refs, reference_text=v["clips"][0]["transcript"], params=params,
-                                **({"items": items} if spec.batches else items[0]))
+                group, after = todo[k:k + size], todo[k + size:k + 2 * size]
+                items = [wanted(c) for c in group]
+                try:  # with a graphics card, the text of the next sentences is spoken while the card renders these
+                    r = worker.call("synthesize", tick, references=refs, reference_text=v["clips"][0]["transcript"], params=params,
+                                    **({"items": items, "next": [wanted(c) for c in after]} if spec.batches else items[0]))
+                except EngineError as e:
+                    if not self._step_down(spec, e):
+                        raise
+                    self._unload(analysis=False)
+                    worker = None
+                    continue
                 for c, item, made in zip(group, items, r["items"] if spec.batches else [r]):
                     m = {"truncated": bool(made.get("truncated")), "seconds": round(r["elapsed_s"] / size, 3), "peak_rss_mb": r["peak_rss_mb"], "unknown_tokens": made.get("unknown_tokens", 0)}
                     c.setdefault("takes", []).append({"seed": item["seed"], "path": item["out_path"], "duration": made["duration_s"], "metrics": m})
@@ -532,7 +586,8 @@ class Studio:
         self.db.update("chunks", {"job_id": jid, "position": c["position"]}, status=status, seed=best["seed"], path=best["path"],
                        duration=best["duration"], metrics=best["metrics"])
         for t in old - {t["path"] for t in c["takes"]}:
-            Path(t).unlink(missing_ok=True)
+            with contextlib.suppress(PermissionError):  # Windows keeps a file that is being played; it goes when the job is deleted
+                Path(t).unlink(missing_ok=True)
 
     def assemble(self, jid, pauses=None) -> str:
         """Join the finished parts into one WAV."""
@@ -561,7 +616,14 @@ class Studio:
         out = self.dir / "jobs" / jid / "speech.wav"
         tmp = out.with_suffix(".partial.wav")
         sf.write(str(tmp), x, sr, subtype="PCM_24")
-        tmp.replace(out)
+        for wait in (0.1, 0.5, 2, None):
+            try:
+                tmp.replace(out)
+                break
+            except PermissionError:  # Windows: someone is reading the previous version at this moment
+                if wait is None:
+                    raise
+                time.sleep(wait)
         self.db.touch("jobs", jid, output=str(out), duration=round(len(x) / sr, 2))
         return str(out)
 
@@ -597,28 +659,38 @@ class Studio:
         def busy():
             raise JobCancelled()  # another window is generating: do not wait for it
 
+        def news(stage, *_):
+            self._warming = stage
+            if self._stop.is_set():
+                raise JobCancelled()
+
         try:
             with self._engines(busy):
-                self._get_tts(spec, self.default_mode(), None)
-        except (JobCancelled, EngineError, StudioError, OSError):
-            pass  # the first generation reports the problem
+                self._get_tts(spec, self.default_mode(), news)
+        except JobCancelled:
+            pass
+        finally:
+            self._warming = None
 
     def _loop(self):
-        self._warm_up()
+        """Runs for as long as the program does. If anything could end it, every later generation would wait for ever."""
+        try:
+            self._warm_up()
+        except Exception as e:  # the first generation tries again and shows the problem to the user
+            print(f"The voice engine could not be loaded in advance: {e}", file=sys.stderr, flush=True)
         idle_since = time.monotonic()
         while not self._stop.is_set():
-            j = self.db.one("SELECT id FROM jobs WHERE status='queued' AND owner=? ORDER BY created LIMIT 1", self.owner)
-            if j:
-                try:
+            try:
+                j = self.db.one("SELECT id FROM jobs WHERE status='queued' AND owner=? ORDER BY created LIMIT 1", self.owner)
+                if j:
                     self.run(j["id"])
-                except Exception:
-                    import traceback
-                    traceback.print_exc()
-                idle_since = time.monotonic()
-                continue
-            if time.monotonic() - idle_since > 600 and (self._tts or self._analysis):
-                with self._use:
-                    self._unload()  # give the memory back after ten idle minutes
+                    idle_since = time.monotonic()
+                    continue
+                if time.monotonic() - idle_since > 600 and (self._tts or self._analysis):
+                    with self._use:
+                        self._unload()  # give the memory back after ten idle minutes
+            except Exception:
+                traceback.print_exc()
             self._wake.wait(1.0)
             self._wake.clear()
 

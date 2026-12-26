@@ -23,7 +23,7 @@ model you use for your purpose, especially for commercial work.
 | Library | Licence |
 |---|---|
 | PyTorch, torchaudio | BSD-3-Clause |
-| llama.cpp via llama-cpp-python 0.3.38, gguf | MIT |
+| llama.cpp via llama-cpp-python 0.3.38 (0.3.36 on Windows), gguf | MIT |
 | Hugging Face transformers, accelerate, peft, diffusers, safetensors, tokenizers | Apache-2.0 |
 | Resemble Perth watermarker (resemble-perth) | MIT |
 | s3tokenizer | Apache-2.0 |

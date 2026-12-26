@@ -70,9 +70,12 @@ def test_upload_clone_generate_play_and_delete(web, recording):
     code, err = web("POST", "/api/voices", {"name": "রহিম", "uploads": [up], "consent": False})
     assert code == 400 and "Confirm" in err["error"]
     v = web("POST", "/api/voices", {"name": "রহিম", "uploads": [up], "consent": True})[1]
-    jid = web("POST", "/api/generate", {"voice": v["id"], "text": "আজকে আবহাওয়া ভালো।", "engine": "fake"})[1]["job"]
+    ask = lambda: web("POST", "/api/generate", {"voice": v["id"], "text": "আজকে আবহাওয়া ভালো।", "engine": "fake"})[1]["job"]
+    jid = ask()
+    assert ask() == jid
     for _ in range(200):
         j = web("GET", f"/api/jobs/{jid}")[1]
+        assert j["status"] != "queued" or j["waiting"]
         if j["status"] not in ("queued", "running"):
             break
         time.sleep(0.05)

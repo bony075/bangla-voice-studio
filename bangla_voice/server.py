@@ -121,8 +121,7 @@ def _(app, b):
         registry.get(b["engine"])
         app.studio.db.set_setting("engine", b["engine"])
     if b.get("measure_again"):
-        app.studio.db.set_setting("tuning", None)
-        app.studio.release_engine()
+        app.studio.release_engine(forget=True)
     if b.get("theme") in ("dark", "light"):
         app.studio.db.set_setting("theme", b["theme"])
 
@@ -186,7 +185,7 @@ def _submit(app, b, text, **extra):
 
 @route("POST", "/api/generate")
 def _(app, b):
-    return {"job": _submit(app, b, b.get("text", ""), title=b.get("title"))}
+    return {"job": _submit(app, b, b.get("text", ""), title=b.get("title"), once=True)}
 
 
 @route("POST", "/api/batch")
@@ -210,7 +209,8 @@ def _(app, b):
 
 @route("GET", r"/api/jobs/(\w+)")
 def _(app, b, jid):
-    return app.studio.job(jid)
+    j = app.studio.job(jid)
+    return {**j, "waiting": app.studio.waiting_for(j)}
 
 
 @route("DELETE", r"/api/jobs/(\w+)")
@@ -423,7 +423,9 @@ class Handler(BaseHTTPRequestHandler):
             head["Content_Disposition"] = "attachment; filename*=UTF-8''" + urllib.parse.quote(Path(name).name)
         with open(p, "rb") as f:
             f.seek(start)
-            self._reply(code, f.read(end - start + 1), mimetypes.guess_type(p.name)[0] or "application/octet-stream", **head)
+            data = f.read(end - start + 1)
+        # Sent after closing the file: a browser can take minutes to fetch it all, and Windows would not let it be replaced meanwhile.
+        self._reply(code, data, mimetypes.guess_type(p.name)[0] or "application/octet-stream", **head)
 
 
 def make_server(data_dir=None, port=0, preload=False) -> ThreadingHTTPServer:

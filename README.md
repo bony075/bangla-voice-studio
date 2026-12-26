@@ -20,7 +20,7 @@ The studio and the command line work without Claude Code. Claude Code itself nee
 | Text heard correctly by a speech recogniser | 99.8% (female) and 99.1% (male) of letters on two test voices (see [BENCHMARK_REPORT.md](BENCHMARK_REPORT.md)) |
 | Speed on a 4-core laptop CPU | under 3 seconds of work per second of speech in the default mode (a 1-minute script takes about 3 minutes); Balanced about 6, Maximum Quality longer |
 | Memory | about 4 GB while generating |
-| GPU | not needed. Setup detects an NVIDIA card (4 GB or more) and installs support for it; that path has not been run on a real card, and falls back to the processor if it fails |
+| GPU | not needed. Setup detects an NVIDIA card (4 GB or more) and installs support for it. The card then makes the sound while the processor works on the text of the next sentences, if that is measured to be faster. This has not been run on a real card yet; if the card fails, the processor takes over |
 
 These figures are automatic measurements. Nobody has listened to the results and scored naturalness or accent yet, so this project makes no claim of ElevenLabs-level quality. The Quality Benchmark page lets you do that listening yourself.
 
@@ -42,7 +42,11 @@ Everything is installed inside this folder (`envs/`, `models/`). Your voices and
 
 Double-click **`Start-Windows.cmd`**. The first time, it asks, then installs Python 3.12 and FFmpeg through winget if they are missing, sets up the programs and the BanglaBox model (about 3.5 GB) and puts a "Bangla Voice Studio" icon on the desktop. After that, the same file or the icon opens the studio. If you unpack a newer version into another folder, it takes the models from the old one, so they are not downloaded again.
 
-Windows has its own lock files (`engines/*.win.lock`, same versions plus the Windows-only `colorama` and `pywin32`). Every pinned package was checked to exist for Windows, and the setup finished on one real Windows computer, but **a complete generation on Windows has not been confirmed yet**. If Windows says it protected your PC, choose More info, then Run anyway.
+To update, close the studio and its black window, unpack the new ZIP over the old folder (replace the files) and start the same file again; it fetches only what changed.
+
+The setup finished on one real Windows computer. An earlier version then waited for ever while loading the voice engine. This is fixed, and real speech was made with the Windows programs running under Wine on Linux, but **a complete generation on real Windows has not been confirmed yet**. The processor needs AVX2 for full speed (most since 2013 have it); without it the studio works, only slower. If Windows says it protected your PC, choose More info, then Run anyway.
+
+Windows has its own lock files (`engines/*.win.lock`): the same versions plus the Windows-only `colorama` and `pywin32`, and llama-cpp-python 0.3.36 instead of 0.3.38, whose Windows build runs only on processors with AVX-512.
 
 ## Clone a voice
 
@@ -53,7 +57,7 @@ Windows has its own lock files (`engines/*.win.lock`, same versions plus the Win
 
 **Automatic** (the default) picks **Fast** or **Balanced** from the measured speed of your computer. Both make each sentence once; Balanced spends about twice the work on rendering. **Maximum Quality** has a speech recogniser listen to every sentence and generates it again, up to three times, when it hears a mistake, then keeps the best take; it is several times slower and needs the speech checker (`scripts/setup.sh --engines banglabox checker`).
 
-The first generation measures your computer for about 15 seconds: how many threads and how many sentences at once are fastest. The result is kept until the hardware changes; Settings has a button to measure again. Finished sentences can be played while the rest is being made.
+The first generation measures your computer for about 15 seconds: how many threads, how many sentences at once, and whether the processor, the graphics card or both together are fastest. The result is kept until the hardware changes; Settings has a button to measure again. Finished sentences can be played while the rest is being made.
 
 Speed depends most on free memory: with less than about 4 GB free, the computer swaps and generation can become ten times slower. Close browser tabs before long jobs.
 

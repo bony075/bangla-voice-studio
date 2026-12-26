@@ -16,14 +16,15 @@ Honest list of what this project does not do, or has not proven yet.
 ## Speed and hardware
 
 - Developed and tested on an Intel i5-8365U laptop (4 cores, 16 GB RAM, no NVIDIA GPU). BanglaBox needs about 3 seconds of computing per second of speech there in Fast mode and about 6 in Balanced; OmniVoice and IndicF5 need 30 to 100 seconds.
-- NVIDIA support (CUDA) has never been run on a real card. The package set was resolved for Windows and Linux, the same code was run on the processor, and a simulated failure of the card fell back to the processor. AMD and Intel graphics are not used.
+- NVIDIA support (CUDA) has never been run on a real card. The package set was resolved for Windows and Linux, and the code was run with a pretend card, which finds data in the wrong place but says nothing about speed or about faults of real cards. If a card fails, the processor takes over. AMD and Intel graphics are not used.
 - A thin laptop slows down when hot: this one drops from 3.7 to about 2.1 GHz within seconds, so the same job can take 30% more or less time.
 - Fast mode renders with fewer steps and a 5-second reference. Automatic measurements show almost no difference (see BENCHMARK_REPORT.md), but nobody has compared it by ear.
 - About 4 GB of free memory is needed while generating. With less, the system swaps and generation becomes very slow.
 
 ## Platforms and packaging
 
-- Only Linux (Ubuntu 24.04, Python 3.12) has been tested. `Start-Windows.cmd` and `scripts/setup.ps1` for Windows are written, and every pinned package was checked to exist for Windows, but only the setup is known to have finished on a Windows computer; a complete generation there is not confirmed. macOS has no scripts. No installer packages (.deb, .msi, .dmg) are made yet.
+- Linux (Ubuntu 24.04, Python 3.12) is tested throughout. On a real Windows computer, only the setup and the window are known to work. Generation with the Windows programs was tested under Wine on Linux, which behaves like Windows in many ways but is not Windows. macOS has no scripts. No installer packages (.deb, .msi, .dmg) are made yet.
+- On processors without AVX2 the text model runs in PyTorch, which is several times slower.
 - The studio window is a local web page shown in a Chrome or Edge app window, or a normal browser tab.
 
 ## Models not included
